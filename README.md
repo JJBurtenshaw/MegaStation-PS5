@@ -1,170 +1,134 @@
-<p align="center"><img src="tools/art/ymirstation-logo.png" width="200" alt="YmirStation logo"></p>
+<p align="center"><img src="systems/md/art/megastation-logo.png" width="240" alt="MegaStation logo"></p>
 
-# YmirStation-PS5
+# MegaStation-PS5
 
-**Sega Saturn emulation for jailbroken PS5**, by JJBurtenshaw.
+**A Mega Drive / Genesis, Sega CD / Mega-CD and 32X emulator for jailbroken PS5**, by JJBurtenshaw:
+[BlastEm](https://www.retrodev.com/blastem/), Michael Pavone's accurate Mega Drive emulator, with a shelf of 3D game
+cases, covers and bezels fetched for you, save states, and games from the PS5's drives, USB or NFS shares.
 
-YmirStation runs [Ymir](https://github.com/ymir-emu/Ymir), the Sega Saturn emulator by StrikerX3, inside the interface
-of [SwanStationPS5](https://github.com/darkxex/SwanStationPS5) by AngelXex, reworked for the Saturn. How Ymir runs on the
-PS5 follows [YmirPS5](https://github.com/Wamphyre/YmirPS5) by Wamphyre, and YmirStation reads YmirPS5's game, BIOS and
-settings folders, so an existing YmirPS5 setup shows up as it is.
-
-<p align="center">
-  <img src="docs/screenshots/shelf.jpg" width="49%" alt="The shelf: Saturn cases in 3D, Virtua Fighter 2 in front">
-  <img src="docs/screenshots/virtua-gun.jpg" width="49%" alt="A light-gun game with the Virtua Gun's crosshair">
-</p>
+The interface is [SwanStationPS5](https://github.com/darkxex/SwanStationPS5)'s, by AngelXex.
 
 ## Accuracy first
 
-YmirStation is built to play Saturn games as the console does:
+MegaStation is built to play games as the consoles do:
 
-- **The hardware, emulated**: [Ymir](https://github.com/ymir-emu/Ymir) runs the Saturn's two SH-2 CPUs (with their
-  cache, for the games that rely on it: Settings > System), its two video chips, its sound and its CD drive, from your
-  own BIOS.
-- **Each game at its own pace**: every frame is shown when the game's own clock says, at the Saturn's refresh rate, not
-  rounded to the TV's. On a TV with VRR the TV follows the game, so no frame is dropped or shown twice.
-- **The CD at its real speed** by default (2x; Settings > System offers faster), as games timed their loading and
-  streaming for.
-- **Fixes to Ymir's emulation**, found while testing games: `tools/ymir-mainline-fixes.patch` (the CD drive finding
-  the last sector of each track, where seeks and CD audio failed).
+- **Cycle by cycle**: [BlastEm](https://www.retrodev.com/blastem/) emulates the hardware clock cycle by clock cycle,
+  with its 68000 and Z80 interpreters (its recompilers, which write x86 code at run time, aren't used).
+- **The real BIOS**: Sega CD and 32X games start from your own dumps of the consoles' BIOS, as on the hardware, nothing
+  standing in for them.
+- **Each game at its own pace**: every frame is shown when the game's own clock says (59.92 frames a second for an
+  NTSC game, 49.70 for a PAL one), not rounded to the TV's refresh. On a TV with VRR the TV follows the game, so no
+  frame is dropped or shown twice.
+- **MegaStation's own fixes to BlastEm**, each found on a game that went wrong (`cores/blastem/patches`):
+  - the Sega CD's data transfers keep a word the BIOS acknowledges mid-transfer (*Tomcat Alley* didn't boot without it);
+  - the main CPU reading word RAM brings the Sega CD's CPU up to date first, as the BIOS's boot hand-off expects;
+  - the 68000's run loop keeps to its cycle budget, and a byte written to memory isn't written twice;
+  - CD audio from CHD images starts where the disc's does (their pregaps read as `chdman` stores them).
 
-## Highlights
+## What it plays
 
-- **A shelf of Saturn cases** in 3D: tall North American cases and square Japanese and European ones, or every game in one
-  size. Covers, title screens and gameplay pictures download by themselves.
-- **Saturn controllers**: the Control Pad, the 3D Control Pad (the left stick, and the triggers as its analog L and R),
-  the Virtua Gun (aim by pointing the DualSense, with a crosshair) and the Arcade Racer. **Automatic** picks the one
-  the game's disc says it works with: the Virtua Gun for light-gun games, the 3D Control Pad for games that take it.
-- **Cartridges**: RAM cartridges (1 and 4 MB, and the 6 MB development cartridge the Heart of Darkness prototype
-  needs), the backup memory cartridge, and the ROM cartridges of The King of Fighters '95 and Ultraman, chosen by game
-  from Ymir's game database.
-- **Multi-disc games** as one game (an `.m3u` playlist, or a game's discs in its folder), with discs changed from the
-  game menu.
-- **Saves**: each game has its own Saturn backup memory (or one shared memory, as on a real Saturn). The Saves screen
-  lists them, exports and imports `.bup` files, and copies, moves or deletes saves, several at a time.
-- **Save states**, fast forward, screenshots, a speedrun timer, per-game settings, profiles and play time.
-- **Games on an NFS server**, on USB drives and extended storage, as well as on the console.
-- In English, French, Portuguese, Spanish and Japanese.
+- **Mega Drive / Genesis cartridges**: `.md`, `.bin`, `.gen`, `.smd`. Each comes in a black snap case, as the games
+  did, and a cartridge comes out of it when the game starts.
+- **32X cartridges**: `.32x` (or `.bin`). The same snap case, with a 32X cartridge. They need the 32X's BIOS (below).
+- **Sega CD / Mega-CD discs**: `.chd`, `.cue` with its tracks, or `.iso`, in a jewel case (a tall one for a tall cover).
+  They need the Sega CD's BIOS. Sega CD 32X discs need both. Multi-disc games are one game, discs changed from the game
+  menu.
+- **Zipped cartridges**: a `.zip` holding one of the cartridge files above plays as it is. (CD games in zips aren't
+  supported: use CHD.)
+
+A `.bin` can be a cartridge or a disc: the shelf goes by its size (a disc's image is far larger than any cartridge),
+and a game with "32X" in its name or folder is a 32X one; the game is read when it starts. The shelf's tabs sort them:
+USA, Europe, Japan, Cart, Disc, 32X, 32X Disc and Multi-disc.
 
 ## Also in the app
 
 - **Built for NFS shares**: games play straight from a NAS or PC on your network; a disc is read ahead into the
   console's memory as you play, so a game that jumps across its disc doesn't stutter (Settings > System).
-- **Your scraped art**: covers, screenshots, title screens and disc scans already scraped with Skraper, Skyscraper,
+- **Your scraped art**: covers, screenshots, title screens and disc and cartridge scans already scraped with Skraper, Skyscraper,
   ES-DE or RetroArch, beside your games, are used before anything downloaded (Settings > Library > Use scraped art
   beside games).
-- **Eight themes**: the Saturn's own four (Saturn, Saturn Grey, Dusk and Granite) and Arcade, Bubblegum, Midnight and
-  Terminal, each with its own colours, fonts and shelf.
+- **Zipped cartridges and BIOS packs**: a zipped game plays as it is, and a zip in the BIOS folder counts as the files
+  in it.
 
 More detail: [`docs/FEATURES.md`](docs/FEATURES.md).
 
 ## What you need
 
 - **A jailbroken PS5** with [etaHEN](https://github.com/etaHEN/etaHEN) and kstuff loaded.
-- **[ShadowMountPlus](https://github.com/drakmor/ShadowMountPlus)**, loaded at every boot: it puts YmirStation on the
-  home screen from `/data/homebrew/PPSA98642/`.
+- **[ShadowMountPlus](https://github.com/drakmor/ShadowMountPlus)**, loaded at every boot: it puts MegaStation on the
+  home screen from `/data/homebrew/PPSA98645/`.
 - **An FTP client**, such as etaHEN's FTP server on port 2121 with FileZilla.
-- **Your own Saturn BIOS**, dumped from your own console (512 KB). YmirStation can't start games without one.
-- **Your own games**, dumped from discs you own. **CHD is recommended** (`.chd`); `.cue`/`.bin`, `.iso` and `.m3u`
-  playlists work too.
-
-> **No BIOS, games or other copyrighted data are included with YmirStation, and none will be provided.**
+- **For Sega CD games, a dump of your own Sega CD / Mega-CD BIOS**: one for each region whose games you play (USA,
+  Europe, Japan). **For 32X games, the 32X's**: its Master and Slave SH-2 BIOS (2 KB and 1 KB), and its 68000 one
+  (256 bytes) if you have it. Any file names: MegaStation knows each BIOS by its contents.
 
 ## BIOS files
 
-Put them in `/data/YmirStation/bios/` under any names: YmirStation knows each one by its CRC-32 (the checksums MAME
-lists), shows what it is in Settings > System > BIOS, and gives Japanese games a Japanese BIOS and the others an overseas one.
-With several, Settings > System > Saturn BIOS (Japan / other regions) chooses; Automatic takes the newest. A `.zip` there counts as the files in it: a BIOS pack can go in as it is, zipped.
+Put them in `/data/MegaStation/bios/` under any names: MegaStation knows each one by its CRC-32 (the checksums MAME lists),
+puts it in for the right region, and shows what it is in Settings > System > BIOS. With several for a region, Left / Right
+there chooses; Automatic takes a Sega CD / Mega-CD's before another machine's, the newest first. Mega Drive cartridges
+need no BIOS. A `.zip` there counts as the files in it: a BIOS pack can go in as it is, zipped.
 
-| | File | Size | Known dumps (CRC-32) |
+| | For | Size | Known dumps (CRC-32) |
 |---|---|---|---|
-| **Required** (one at least) | Saturn BIOS, Japan | 512 KB | v1.01 `224B752C`, v1.003 `B3C63C25`, v1.00 `2ABA43C2` |
-| | Saturn BIOS, overseas (North America, Europe, Asia) | 512 KB | v1.01a `4AFCF0FA`, v1.00a `F90F0089` |
-| Optional | V-Saturn, Hi-Saturn BIOS (used after a Saturn's) | 512 KB | V-Saturn `E4D61811`, Hi-Saturn v1.02 `3408DBF4`, v1.01 `721E1B60` |
-| Optional | ROM cartridge of The King of Fighters '95 | 2 MB | `mpr-18811-mx.ic1`, `90412E10` |
-| Optional | ROM cartridge of Ultraman: Hikari no Kyojin Densetsu | 2 MB | `mpr-19367-mx.ic1`, `B9644B52` |
+| **Required** for Sega CD games of that region | Sega CD (USA) | 128 KB | Model 2 v2.11X `2E49D72C`, v2.00W `9F6F6276`, v2.00 `8AF65F58`; Model 1 v1.10 `C6D10268` |
+| | Mega-CD (Europe) | 128 KB | Mega-CD 2 v2.11X, v2.00W, v2.00; Model 1 v1.00 `529AC15A` |
+| | Mega-CD (Japan) | 128 KB | Mega-CD 2 v2.00C; v1.11 `4BE18FF6`; v1.00P `9D2DA8F2`, v1.00C `41AF44C4`, v1.00G, v1.00L, v1.00O, v1.00S |
+| Optional | Other machines' (used after a Sega CD's) | 128 KB | Aiwa CSD-GM1, LaserActive, X'EYE `290F8E33`, Wondermega, CDX `D48C44B5`, Multi-Mega `AACB851E` |
+| **Required** for 32X games | 32X Master SH-2 BIOS | 2 KB | `DD9C46B8` |
+| | 32X Slave SH-2 BIOS | 1 KB | `BFDA1FE5` |
+| Optional | 32X 68000 BIOS | 256 bytes | `5C12EAE8` |
 
-One BIOS is enough to start games; a Japanese one and an overseas one give each game the BIOS of the console it was
-made for. A file that isn't a known dump is still used (after the known ones), and Settings > System says "not a known
-dump".
+The Mega-CD 2 and most Japanese revisions are known by the checksum of their image in the 68000's byte order; one in the
+other order is put right. Beware names: in a common BIOS pack, "Mega-CD (J(E)) v1.00s" is the Asian Mega-CD (a PAL
+machine; Automatic takes it last for Japan) and "LaserActive v1.05 (JP)" is a Wondermega. A file that isn't a known dump
+is still used, after the known ones, by the region its header gives.
 
 ## Getting started
 
-1. **Download** `YmirStation-PS5-v<version>.zip` (for example `YmirStation-PS5-v1.0.0.zip`) from the
-   [latest release](../../releases/latest) and extract it: it holds the `PPSA98642` folder.
-2. **Install the app**: copy the `PPSA98642` folder to `/data/homebrew/` over FTP, then set its permissions to `777`
-   (in FileZilla: right-click the folder → *File permissions* → `777`, recurse into subdirectories). Without this, the PS5
-   says *"Can't start the game or app"* (CE-107750-0).
-3. **Restart ShadowMountPlus** (or the console). YmirStation appears on the home screen.
-4. **Start YmirStation once.** It creates its folders in `/data/YmirStation/`.
-5. **Add your BIOS** to `/data/YmirStation/bios/`, directly in the folder. Any name works: `saturn_bios.bin`,
-   `sega_101.bin` and `mpr-17933.bin` are looked for first, then any file of exactly 512 KB.
-6. **Add your games** to `/data/YmirStation/games/`, all together or in folders of your own: every `.chd`, `.cue` and
-   `.m3u` is a game, and the discs of a game on several, named `(Disc 1)`, `(Disc 2)`..., are put together as one:
-   ```text
-   /data/YmirStation/games/NiGHTS into Dreams (USA).chd
-   /data/YmirStation/games/Panzer Dragoon Saga (USA) (Disc 1).chd ... (Disc 4).chd    one game, four discs
-   /data/YmirStation/games/Sega Rally Championship (USA).cue                          and its .bin tracks
-   ```
-7. **Restart YmirStation.** Covers download, then the shelf opens with your games.
+1. **Install the app**: copy the `PPSA98645` folder from the release zip to `/data/homebrew/` over FTP, then set its
+   permissions to `777` (in FileZilla: right-click the folder → *File permissions* → `777`, recurse into subdirectories).
+2. **Restart ShadowMountPlus** (or the console), and start MegaStation once: it creates `/data/MegaStation/`.
+3. **Copy your games** to `/data/MegaStation/games/`, and for Sega CD and 32X games your BIOS to `/data/MegaStation/bios/`.
+4. **Start MegaStation** again: the shelf fills, covers arriving as they download.
 
 ### Folders
 
 ```text
-/data/homebrew/PPSA98642/     the app
-/data/YmirStation/
-├── games/                    your games, all together or in folders of your own
-├── bios/                     your Saturn BIOS, and the ROM cartridge dumps of The King of Fighters '95 and Ultraman
-│                             (2 MB each, any name; mpr-18811-mx.ic1 and mpr-19367-mx.ic1 in MAME's sets)
-├── saves/                    the Saturn's backup memory: backup/<product number>.bup per game, ymir_internal.bup shared
-├── saves-export/             saves exported from the Saves screen (.bup)
-├── import/                   .bup saves to import
+/data/homebrew/PPSA98645/     the app
+/data/MegaStation/
+├── games/                    the games: cartridges (.md, .bin, .gen, .32x) and Sega CD discs (.chd, .cue)
+├── bios/                     your Sega CD and 32X BIOS dumps (any names)
+├── saves/                    cartridge saves (<game>.sav) and the Sega CD's backup RAM (scd_U.brm, scd_E.brm, scd_J.brm)
 ├── states/                   save states
-├── covers/                   your own cover images, and the downloaded ones
-├── logs/                     the session log (send it with bug reports)
-└── YmirStation.ini           settings
+├── covers/                   your own cover images
+├── logs/                     the session log
+└── MegaStation.ini           settings
 ```
-
-Also read: `/data/YmirPS5/games/` and `/data/YmirPS5/bios/` (YmirPS5's), and on USB drives and extended storage
-(`/mnt/usb0` to `/mnt/usb7`, `/mnt/ext0`, `/mnt/ext1`) a `YmirStation/games/` or `YmirPS5/games/` folder.
 
 ## Controls
 
-| DualSense | Saturn |
-|---|---|
-| Cross, Circle, R1 | A, B, C |
-| Square, Triangle, L1 | X, Y, Z |
-| L2, R2 | L, R (on the 3D Control Pad: analog) |
-| Options | Start |
-| D-pad (and the left stick on the Control Pad) | D-pad |
-| Left stick | the 3D Control Pad's stick, the Arcade Racer's wheel |
+The PS5 controller as a six-button pad:
 
-**Virtua Gun:** point the DualSense at the screen to aim (motion sensor), R2 fires, L2 reloads, R3 re-centres the aim,
-Options is Start.
+| DualSense | Mega Drive |
+|---|---|
+| D-pad | D-pad |
+| Square, Cross, Circle | A, B, C |
+| L1, Triangle, R1 | X, Y, Z |
+| Options | Start |
+| Touchpad (a tap) | Mode |
+
+**Light guns.** Sega's Menacer and Konami's Justifier go in port 2, aimed by pointing the controller at the screen (its
+motion sensor): R2 fires, R3 re-centres the aim, hold L2 or Square to aim off the screen (a Justifier reload). The
+Menacer also has Cross and Circle (A and B) and Options (Start). Each goes to the games made for it (Menacer 6-Game
+Cartridge, T2: The Arcade Game, Body Count...; Lethal Enforcers I and II, Snatcher), or as Settings > Controls > Light gun
+says. In Lethal Enforcers the menus are worked from the pad in port 1; its Gun Adjust screen fits the aim to you. BlastEm
+has no light guns of its own: MegaStation adds them, and a crosshair where you aim (Settings > Controls: its
+style, colour and size, or off) (`cores/blastem/patches`), the way Genesis Plus GX emulates them.
 
 **During a game**, hold the touchpad and press: R2 fast forward, Square screenshot, Triangle start/pause the timer, Circle
-reset it. The game menu (save states, discs, settings) opens with the buttons chosen in Settings > Controls > Game menu:
+reset it. The game menu (save states, settings) opens with the buttons chosen in Settings > Controls > Game menu:
 touchpad + R3, L3 + R3 or Options + touchpad.
-
-## Settings worth knowing
-
-- **Settings > System > Emulation**: region (Auto follows the disc; Europe runs at 50 Hz), CD read speed (2x is the
-  real one), cartridge, backup memory (per game or shared), SH-2 cache emulation (for the few games that need it).
-- **Settings > Graphics**: the Saturn's video options, deinterlacing and transparent meshes.
-- **Settings > Controls**: each player's controller (Automatic by default), the Virtua Gun's crosshair (its style, colour and size), adaptive triggers
-  (on: the Virtua Gun's trigger clicks; off: the triggers move freely).
-- **Per game**: press the left and right triggers at the top of Settings to change a setting for one game only.
-
-## Known limitations
-
-- No real discs: USB disc drives aren't supported. CHD images are the way to play.
-- No RetroAchievements, cheats, rewind or run-ahead yet.
-- Save states belong to the Ymir version that made them: states from YmirPS5, or from another YmirStation version, may
-  not load. Saturn saves (the backup memory) always carry over.
-- The game information shows a game's serial, region, play time and discs; Saturn game lists don't have its genre,
-  release date or players.
-- Some games need a particular setting (SH-2 cache emulation, a RAM cartridge): Ymir's game database sets these for the
-  games it knows.
 
 ## Building from source
 
@@ -172,35 +136,35 @@ On Linux or WSL (Ubuntu 24.04):
 
 ```bash
 sudo apt install clang-18 lld-18 llvm-18 make ninja-build ccache pkg-config python3 python3-venv tar unzip wget curl cmake
-# Ymir, at the commit this release was tested on
-git clone --recursive https://github.com/ymir-emu/Ymir.git ~/Ymir
-git -C ~/Ymir checkout 54e7e6ab && git -C ~/Ymir submodule update --init --recursive
-# YmirStation
-git clone <this repository> YmirStation && cd YmirStation
+git clone <this repository> MegaStation && cd MegaStation
 git submodule update --init --recursive third_party/rcheevos
 git submodule update --init third_party/swanstation      # its libretro headers
-python3 tools/make-art-index.py --saturn                 # optional: the cover lists
-YMIR_SOURCE=~/Ymir make                                  # -> dist/PPSA98642/, its zip, and YmirStation-PS5-v<version>.zip
+git clone https://github.com/libretro/blastem third_party/blastem
+git -C third_party/blastem checkout 1935a966             # the BlastEm this version was tested with
+SYSTEM=md make                                           # -> dist/PPSA98645/ and MegaStation-PS5-v<version>.zip
 ```
 
-`tools/build-ymir.sh` builds Ymir's core from a copy of the checkout with `tools/ymir-mainline-ps5.patch` (what the PS5
-needs: no iconv, its own thread names), `tools/ymir-mainline-fixes.patch` (fixes to the emulation) and the commits in
-`tools/ymir-mainline-reverts.txt` undone. The libretro adapter is `cores/ymir/ymir_libretro.cpp`; `cores/ymir/test` is a
-PC test of it.
+`tools/build-blastem.sh` applies MegaStation's changes to BlastEm (`cores/blastem/patches`: the light guns) to a copy.
+The first build takes a while: BlastEm generates its CPU interpreters as C, tens of megabytes of it.
+`tools/test-blastem.sh` tries the emulator on a PC first (`MD_BIOS=<folder> tools/test-blastem.sh game.chd` for a Sega CD
+disc).
 
 ## Credits
 
-- **YmirStation-PS5**: JJBurtenshaw.
-- **[Ymir](https://github.com/ymir-emu/Ymir)**, the Sega Saturn emulator: StrikerX3 and contributors.
-- **[YmirPS5](https://github.com/Wamphyre/YmirPS5)**, the PS5 port of Ymir that showed how to run it there: Wamphyre.
+- **MegaStation-PS5**: JJBurtenshaw.
+- **[BlastEm](https://www.retrodev.com/blastem/)**, the emulator: Michael Pavone (GPL v3 or later); its libretro core
+  from [libretro/blastem](https://github.com/libretro/blastem).
 - **[SwanStationPS5](https://github.com/darkxex/SwanStationPS5)**, the interface: AngelXex.
-- Everything else, with its licence: [`docs/THIRD-PARTY.txt`](docs/THIRD-PARTY.txt).
+- Covers, title screens and gameplay pictures from [libretro-thumbnails](https://github.com/libretro-thumbnails);
+  bezels from [The Bezel Project](https://github.com/thebezelproject).
+- Everything else, with its licence: [`systems/md/THIRD-PARTY.txt`](systems/md/THIRD-PARTY.txt).
 
-**Made with AI.** YmirStation's changes to SwanStationPS5 were written with Anthropic's Claude, directed and tested on
-a PS5 by JJBurtenshaw. The logo was made with Recraft and the home screen background with ChatGPT.
+**Made with AI.** MegaStation's changes to SwanStationPS5 were written with Anthropic's Claude, directed and tested
+on a PS5 by JJBurtenshaw. The logo and the home screen background were made with AI image generation.
 
 ## Legal
 
-YmirStation is free software under the GNU General Public License v3 or later ([`LICENSE`](LICENSE)), as are Ymir and
-SwanStationPS5. It is not affiliated with Sega or Sony. Sega Saturn is a trademark of Sega; PlayStation and PS5 are
-trademarks of Sony Interactive Entertainment.
+MegaStation is free software under the GNU General Public License v3 or later ([`LICENSE`](LICENSE)), as are BlastEm
+and SwanStationPS5. No BIOS or game is included: use dumps of your own. It is not affiliated with Sega or Sony. Sega,
+Mega Drive, Genesis, Sega CD and Mega-CD are trademarks of Sega; PlayStation and PS5 are trademarks of Sony Interactive
+Entertainment.
