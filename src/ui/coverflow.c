@@ -71,10 +71,23 @@
 #define SIDE_SCALE 0.74f
 #if defined(STATION_MD) || defined(SwanStationPS5_CORE_YMIR)
 #define CASE_SIDE_GAP 440.0f  /* MegaStation's snap cases and YmirStation's Saturn cases: the first neighbours closer in */
+#elif defined(STATION_VB)
+#define CASE_SIDE_GAP 480.0f  /* RedStation's boxes, narrower than CycleStation's: closer in, as near the selected one */
 #else
 #define CASE_SIDE_GAP 520.0f  /* the same, with 3D cases: apart enough to see the side of the first neighbour */
 #endif
+#if defined(STATION_VB)
+#define CASE_STACK_GAP 110.0f
+#else
 #define CASE_STACK_GAP 125.0f
+#endif
+/* STATION_BOXES: a box's height on the shelf over COVER_H (its middle in the row's): a North American Super Nintendo
+ * box's for CycleStation; RedStation's near-square Virtual Boy boxes, narrower, larger */
+#if defined(STATION_VB)
+#define BOX_SHELF_H 1.06f
+#else
+#define BOX_SHELF_H 0.86f
+#endif
 #define BUZZ_TIME 0.09f /* a press at the end of the shelf (or with a single game) buzzes the controller this long */
 #define NUDGE_SPEED 4.2f /* the knock a left or right press gives the case, radians per second (a spring brings it back) */
 #define SIDE_YAW 0.45f   /* the jewel cases beside the selected one turn towards it (radians) */
@@ -127,7 +140,7 @@ static bool shows_serial(const Game *g)
 /* Station: whether the game starting comes on a cartridge (or a HuCard) rather than a disc: its own animation settings */
 static bool launch_is_cart(int game)
 {
-#if defined(STATION_SNES)
+#if defined(STATION_SNES) || defined(STATION_VB)
     (void)game;
     return true;
 #elif defined(STATION_PCE)
@@ -661,6 +674,21 @@ void shelf_backdrop(void)
     if (app.global.background == 2)
         tint = 0xff000000u; /* Background: Black, for OLED screens: nothing lit behind the shelf */
 #endif
+#if defined(STATION_VR_UI)
+    /* the PS VR2 headset's 3D shelf: its eyes on black (Settings > PS VR2 > Background), the covers standing out in
+     * the dark; the TV keeps the theme's */
+    if (plat_draw_eyes() && !app.global.vr_theme_bg)
+    {
+        plat_draw_view(PLAT_VIEW_TV);
+        plat_draw_backdrop(grey, W, H, tint);
+        plat_draw_view(PLAT_VIEW_LEFT);
+        draw_rect(0, 0, plat_width(), plat_height(), 0xff000000u);
+        plat_draw_view(PLAT_VIEW_RIGHT);
+        draw_rect(0, 0, plat_width(), plat_height(), 0xff000000u);
+        plat_draw_view(PLAT_VIEW_ALL);
+        return;
+    }
+#endif
     plat_draw_backdrop(grey, W, H, tint);
 }
 
@@ -846,7 +874,7 @@ static float case_base(void)
 #if defined(STATION_BOXES)
     /* CycleStation: cardboard boxes, a North American one BOX_SHELF_H * COVER_H high */
     case3d_boxes(true);
-    return 0.86f * case3d_box_base();
+    return BOX_SHELF_H * case3d_box_base();
 #endif
     case3d_style(station_case_style()); /* the sizes below are the kind's */
     if (station_case_style() != 0)
@@ -886,16 +914,21 @@ static float details_grow(const Game *g, PlatTexture *tex, float det)
 #endif
 }
 
+/* The PS VR2 headset's 3D shelf (RedStation): how far behind the middle case one that has shrunk to nothing would stand,
+ * as the eyes' pictures' difference in canvas pixels (the cases' own depth is case3d.c's) */
+#define SHELF_DEPTH_PX 60.0f
+
 /* `h`: the height of the case's place on the shelf (COVER_H at the front), `cy` its middle */
 static void draw_case(PlatTexture *tex, const Game *g, float cx, float cy, float h, float yaw, float pitch,
                       uint32_t tint, bool selected)
 {
     if (!tex && no_cover_icon())
         tex = no_cover_icon();
+    const float place_h = h; /* (smaller: further along the shelf) */
     case3d_style(station_case_style());
     case3d_size_mode(app.global.case_size);
 #if defined(STATION_BOXES)
-    const float table = cy + h * 0.43f; /* CycleStation: a North American box (0.86 high) in the row's middle */
+    const float table = cy + h * (BOX_SHELF_H * 0.5f); /* a box (BOX_SHELF_H high) in the row's middle */
 #else
     const float table = cy + h * 0.5f + CASE_DROP * h / COVER_H; /* where every case stands */
 #endif
@@ -909,7 +942,11 @@ static void draw_case(PlatTexture *tex, const Game *g, float cx, float cy, float
     case3d_matte(tex == no_cover_icon()); /* the picture of a game without a cover is lit like paper */
 #if defined(STATION_BOXES)
     /* CycleStation: its cardboard box, a Super Famicom cartridge coming out of a Japanese game's */
+#if defined(STATION_VB)
+    case3d_box(1); /* RedStation: a Virtual Boy box, its cartridge */
+#else
     case3d_box(g && region_of(g) == 3 ? 2 : 1);
+#endif
 #endif
 #if defined(STATION_MD)
     /* MegaStation: a cartridge in its black snap case, a cartridge coming out of it; a disc in its jewel (or tall) case */
@@ -941,8 +978,8 @@ static void draw_case(PlatTexture *tex, const Game *g, float cx, float cy, float
         case3d_disc_art(art_get(g, ART_DISC));
         case3d_case_art(app.global.art_backs ? art_get(g, ART_BACK) : NULL,
                         app.global.art_spines ? art_get(g, ART_SPINE) : NULL);
-#if defined(STATION_BOXES)
-        /* CycleStation: the box's top end too, with the spines */
+#if defined(STATION_BOXES) && !defined(STATION_VB)
+        /* CycleStation: the box's top end too, with the spines (RedStation's: the left side alone, the rest plain) */
         case3d_top_art(app.global.art_spines ? art_get(g, ART_TOP) : NULL);
 #endif
         if (S.round > 0.001f)
@@ -952,6 +989,8 @@ static void draw_case(PlatTexture *tex, const Game *g, float cx, float cy, float
             yaw += S.flip_dir * 3.14159265f * S.round;
         }
     }
+    /* in the PS VR2 headset's 3D shelf, the cases beside the middle one stand further back */
+    case3d_stereo_push(SHELF_DEPTH_PX * fmaxf(0.0f, 1.0f - place_h / COVER_H));
     case3d_draw(tex, cx, cy, h, yaw, pitch, tint, reflections_on());
     if (selected)
     {

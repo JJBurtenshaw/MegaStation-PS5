@@ -42,9 +42,10 @@ void app_toast_for(const char *message, float seconds); /* the same, for a chose
 #if defined(STATION_MD)
 #include "../library.h"
 #endif
-#if defined(STATION_EMU_THREAD)
-#include <pthread.h>
+#if defined(STATION_VB)
+#include "stereo.h"
 #endif
+#include <pthread.h> /* the emulation thread (STATION_EMU_THREAD), the memory card's writer */
 
 #include "../../third_party/miniz/miniz.h"
 #include <dirent.h>
@@ -435,6 +436,33 @@ void sn_retro_cheat_reset(void);
 void sn_retro_cheat_set(unsigned, bool, const char *);
 static const CoreApi BSNES = CORE_API("bsnes", sn_);
 #define APP_CORE (&BSNES)
+#elif defined(STATION_VB)
+/* RedStation: Beetle VB, Mednafen's Virtual Boy emulator (tools/build-beetle-vb.sh), its libretro core renamed
+ * vb_retro_*. It draws in software, both eyes side by side in white (apply_vb_options): src/core/stereo.c makes what's
+ * shown from them (video_cb). */
+void vb_retro_set_environment(retro_environment_t);
+void vb_retro_set_video_refresh(retro_video_refresh_t);
+void vb_retro_set_audio_sample(retro_audio_sample_t);
+void vb_retro_set_audio_sample_batch(retro_audio_sample_batch_t);
+void vb_retro_set_input_poll(retro_input_poll_t);
+void vb_retro_set_input_state(retro_input_state_t);
+void vb_retro_init(void);
+void vb_retro_deinit(void);
+bool vb_retro_load_game(const struct retro_game_info *);
+void vb_retro_unload_game(void);
+void vb_retro_get_system_av_info(struct retro_system_av_info *);
+void vb_retro_set_controller_port_device(unsigned, unsigned);
+void vb_retro_run(void);
+void vb_retro_reset(void);
+size_t vb_retro_serialize_size(void);
+bool vb_retro_serialize(void *, size_t);
+bool vb_retro_unserialize(const void *, size_t);
+void *vb_retro_get_memory_data(unsigned);
+size_t vb_retro_get_memory_size(unsigned);
+void vb_retro_cheat_reset(void);
+void vb_retro_cheat_set(unsigned, bool, const char *);
+static const CoreApi BEETLE_VB = CORE_API("Beetle VB", vb_);
+#define APP_CORE (&BEETLE_VB)
 #elif defined(STATION_TEST_CORE)
 /* StubStation, and a new system until its emulator is in: the built-in test core (src/core/stub_core.c),
  * stub_retro_*. The emulator takes its place:
@@ -485,6 +513,10 @@ static char loading_path[SwanStationPS5_PATH_MAX];
 static bool sbi_missing; /* the core refused the disc: a libcrypt game with no SBI file */
 extern const Paths *app_paths(void);
 static PadState pad_state[SwanStationPS5_MAX_PADS];
+#if defined(STATION_VB)
+static int vb_right_dpad; /* Settings > Controls > Right D-pad: 0 the right stick, 1 the face buttons */
+static int vb_ab;         /* with the face buttons as the right D-pad, where A, B, L and R go (input_state_cb) */
+#endif
 #if defined(STATION_PCE)
 static bool pce_six_button; /* Settings > Controls > Six-button pad */
 static bool pce_turbo;      /* Turbo buttons (the two-button pad's) */
@@ -1596,6 +1628,24 @@ static void apply_snes_options(const Settings *s)
     set_option("bsnes_video_filter", "None");
     set_option("bsnes_aspect_ratio", aspects[(unsigned)s->snes_aspect % 4]);
 }
+#elif defined(STATION_VB)
+/* RedStation: Beetle VB's options (libretro.cpp, check_variables). The accurate CPU (its pipeline timed instruction by
+ * instruction), and always both eyes, side by side with no gap, in white: each pixel is just how bright that LED is.
+ * The colour, the 3D view and the headset are src/core/stereo.c's, never the core's, so none of them needs a restart
+ * or changes how the game runs. Its own OpenGL VR view off (vb_vr): the app shows the eyes itself. */
+static void apply_vb_options(const Settings *s)
+{
+    vb_right_dpad = s->vb_right_dpad;
+    vb_ab = s->vb_ab;
+    set_option("vb_cpu_emulation", "accurate");
+    set_option("vb_3dmode", "side-by-side");
+    set_option("vb_sidebyside_separation", "0");
+    set_option("vb_color_mode", "black & white");
+    set_option("vb_anaglyph_preset", "disabled");
+    set_option("vb_vr", "disabled");
+    set_option("vb_right_analog_to_digital", "disabled"); /* the right stick is the right D-pad: input_state_cb */
+    set_option("vb_opposite_directions", "disabled");
+}
 #endif
 
 
@@ -1816,6 +1866,12 @@ static void apply_settings_to_options(const Settings *s)
     if (core == &BSNES)
     {
         apply_snes_options(s);
+        return;
+    }
+#elif defined(STATION_VB)
+    if (core == &BEETLE_VB)
+    {
+        apply_vb_options(s);
         return;
     }
 #endif
@@ -2454,12 +2510,40 @@ static void RETRO_CALLCONV video_cb(const void *data, unsigned width, unsigned h
         return;
     }
 #endif
+#if defined(STATION_VB)
+    /* RedStation: the frame is both eyes; what the TV shows is made from them (src/core/stereo.c, host_vb_view) */
+    if (pixel_format == RETRO_PIXEL_FORMAT_XRGB8888 && stereo_take(data, width, height, pitch))
+    {
+        unsigned w, h;
+        size_t p;
+        data = stereo_picture(&w, &h, &p);
+        width = w, height = h, pitch = p;
+    }
+#endif
     frame_data = data;
     frame_w = width;
     frame_h = height;
     frame_pitch = pitch;
     frame_fresh = true;
 }
+
+#if defined(STATION_VB)
+void host_vb_view(int view, int colour)
+{
+    if (!stereo_set_view(view, colour) || !loaded || !frame_data)
+        return;
+    unsigned w, h;
+    size_t p;
+    const uint32_t *picture = stereo_picture(&w, &h, &p); /* made again from the eyes, paused or not */
+    if (!picture)
+        return;
+    frame_data = picture;
+    frame_w = w;
+    frame_h = h;
+    frame_pitch = p;
+    frame_fresh = true;
+}
+#endif
 
 static uint64_t run_worst_us; /* host_run_worst_us */
 
@@ -2578,6 +2662,59 @@ static int16_t RETRO_CALLCONV input_state_cb(unsigned port, unsigned device, uns
     switch (device & RETRO_DEVICE_MASK)
     {
     case RETRO_DEVICE_JOYPAD:
+#if defined(STATION_VB)
+    {
+        /* RedStation: Beetle VB reads the Virtual Boy's buttons as these ids: A (JOYPAD_A), B (JOYPAD_B), L, R, Start,
+         * Select, the left D-pad (the D-pad's), and the right D-pad from L2 (up), R3 (right), R2 (left) and L3 (down).
+         * The PS5 pad's buttons are mapped onto them as Settings > Controls says:
+         *   Right D-pad: right stick   {Cross} B, {Circle} A, L1 L, R1 R
+         *   Right D-pad: face buttons  {Triangle} up, {Cross} down, {Square} left, {Circle} right; A, B, L and R on the
+         *                              shoulder buttons as vb_ab says (0: R2 A, L2 B, L1 L, R1 R; 1: R1 A, L1 B, L2 L, R2 R;
+         *                              2: R1 A, R2 B, L1 L, L2 R)
+         * The right stick is the right D-pad either way. */
+        const int dead = 0x4000; /* half the stick's travel */
+        const uint32_t in = p->buttons;
+#define VB_HAS(btn) ((in >> (btn)) & 1u)
+#define VB_ID(id) (1u << RETRO_DEVICE_ID_JOYPAD_##id)
+        uint32_t b = in & (VB_ID(UP) | VB_ID(DOWN) | VB_ID(LEFT) | VB_ID(RIGHT) | VB_ID(START) | VB_ID(SELECT));
+        if (vb_right_dpad == 1)
+        {
+            if (VB_HAS(BTN_TRIANGLE)) b |= VB_ID(L2);
+            if (VB_HAS(BTN_CROSS)) b |= VB_ID(L3);
+            if (VB_HAS(BTN_SQUARE)) b |= VB_ID(R2);
+            if (VB_HAS(BTN_CIRCLE)) b |= VB_ID(R3);
+            static const unsigned char shoulder[3][4] = { /* the PS5 button for A, B, L, R */
+                {BTN_R2, BTN_L2, BTN_L1, BTN_R1},
+                {BTN_R1, BTN_L1, BTN_L2, BTN_R2},
+                {BTN_R1, BTN_R2, BTN_L1, BTN_L2}};
+            const unsigned char *m = shoulder[(unsigned)vb_ab % 3];
+            if (VB_HAS(m[0])) b |= VB_ID(A);
+            if (VB_HAS(m[1])) b |= VB_ID(B);
+            if (VB_HAS(m[2])) b |= VB_ID(L);
+            if (VB_HAS(m[3])) b |= VB_ID(R);
+        }
+        else
+        {
+            if (VB_HAS(BTN_CIRCLE)) b |= VB_ID(A);
+            if (VB_HAS(BTN_CROSS)) b |= VB_ID(B);
+            if (VB_HAS(BTN_L1)) b |= VB_ID(L);
+            if (VB_HAS(BTN_R1)) b |= VB_ID(R);
+        }
+#undef VB_HAS
+#undef VB_ID
+        if (p->ry < -dead)
+            b |= 1u << RETRO_DEVICE_ID_JOYPAD_L2;
+        if (p->ry > dead)
+            b |= 1u << RETRO_DEVICE_ID_JOYPAD_L3;
+        if (p->rx < -dead)
+            b |= 1u << RETRO_DEVICE_ID_JOYPAD_R2;
+        if (p->rx > dead)
+            b |= 1u << RETRO_DEVICE_ID_JOYPAD_R3;
+        if (id == RETRO_DEVICE_ID_JOYPAD_MASK)
+            return (int16_t)(b & 0xffff);
+        return id < 16 ? (int16_t)((b >> id) & 1) : 0;
+    }
+#endif
         if (id == RETRO_DEVICE_ID_JOYPAD_MASK)
             return (int16_t)(p->buttons & 0xffff);
         return id < 16 ? (int16_t)((p->buttons >> id) & 1) : 0;
@@ -2781,8 +2918,60 @@ static uint8_t *core_card(void)
     return NULL;
 }
 
+/* The card's file is written by a thread of its own: a write to the console's storage takes 15-25 ms, and a game that
+ * keeps changing its save RAM (Virtual Boy Wario Land: every few seconds) had a frame late at each. The frame only
+ * copies the card (card_flush); the writer writes the newest copy, write-then-rename as before. */
+static pthread_mutex_t card_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t card_wake = PTHREAD_COND_INITIALIZER, card_idle = PTHREAD_COND_INITIALIZER;
+static uint8_t card_pending[128 * 1024];
+static size_t card_pending_size;
+static char card_pending_path[SwanStationPS5_PATH_MAX];
+static bool card_has_pending, card_writing, card_failed, card_thread_started;
+
+static void *card_writer(void *unused)
+{
+    (void)unused;
+    static uint8_t data[128 * 1024];
+    char path[SwanStationPS5_PATH_MAX], temp[SwanStationPS5_PATH_MAX + 8];
+    pthread_mutex_lock(&card_lock);
+    for (;;)
+    {
+        while (!card_has_pending)
+            pthread_cond_wait(&card_wake, &card_lock);
+        const size_t size = card_pending_size;
+        memcpy(data, card_pending, size);
+        snprintf(path, sizeof(path), "%s", card_pending_path);
+        card_has_pending = false;
+        card_writing = true;
+        pthread_mutex_unlock(&card_lock);
+        snprintf(temp, sizeof(temp), "%s.tmp", path);
+        FILE *f = fopen(temp, "wb");
+        bool ok = f && fwrite(data, 1, size, f) == size;
+        if (f)
+            ok = fclose(f) == 0 && ok;
+        ok = ok && rename(temp, path) == 0;
+        SwanStationPS5_log("host: memory card %s %s", path, ok ? "saved" : "could not be saved");
+        pthread_mutex_lock(&card_lock);
+        card_writing = false;
+        if (!ok)
+            card_failed = true; /* the next card_flush hands it over again, changed or not */
+        pthread_cond_broadcast(&card_idle);
+    }
+    return NULL;
+}
+
+/* until the writer has written everything handed to it (a game unloading, or its card about to be read) */
+static void card_writer_wait(void)
+{
+    pthread_mutex_lock(&card_lock);
+    while (card_has_pending || card_writing)
+        pthread_cond_wait(&card_idle, &card_lock);
+    pthread_mutex_unlock(&card_lock);
+}
+
 static void card_load(void)
 {
+    card_writer_wait(); /* (the same game again: its last save written first) */
     uint8_t *card = core_card();
     SwanStationPS5_log("host: memory card %s, core size %zu, %s", card_path,
                        core->get_memory_size(RETRO_MEMORY_SAVE_RAM), card ? "in use" : "not available");
@@ -2798,21 +2987,59 @@ static void card_load(void)
     memcpy(card_saved, card, card_size);
 }
 
-static void card_flush(void)
+/* The card, when it has changed (or the last write failed), to the writer; `wait`: and written before this returns */
+static void card_flush_now(bool wait)
 {
     uint8_t *card = core_card();
-    if (!card || memcmp(card, card_saved, card_size) == 0)
-        return;
-    char temp[SwanStationPS5_PATH_MAX];
-    snprintf(temp, sizeof(temp), "%s.tmp", card_path);
-    FILE *f = fopen(temp, "wb");
-    bool ok = f && fwrite(card, 1, card_size, f) == card_size;
-    if (f)
-        ok = fclose(f) == 0 && ok;
-    ok = ok && rename(temp, card_path) == 0;
-    if (ok)
+    pthread_mutex_lock(&card_lock);
+    const bool retry = card_failed;
+    card_failed = false;
+    if (card && (retry || memcmp(card, card_saved, card_size) != 0))
+    {
+        if (!card_thread_started)
+        {
+            pthread_t thread;
+            pthread_attr_t attr;
+            pthread_attr_init(&attr);
+            pthread_attr_setstacksize(&attr, 128 * 1024);
+            card_thread_started = pthread_create(&thread, &attr, card_writer, NULL) == 0;
+            pthread_attr_destroy(&attr);
+            if (card_thread_started)
+                pthread_detach(thread);
+        }
+        memcpy(card_pending, card, card_size);
+        card_pending_size = card_size;
+        snprintf(card_pending_path, sizeof(card_pending_path), "%s", card_path);
         memcpy(card_saved, card, card_size);
-    SwanStationPS5_log("host: memory card %s %s", card_path, ok ? "saved" : "could not be saved");
+        card_has_pending = true;
+        if (card_thread_started)
+            pthread_cond_signal(&card_wake);
+    }
+    const bool alone = !card_thread_started && card_has_pending;
+    pthread_mutex_unlock(&card_lock);
+    if (alone)
+    {
+        /* no thread to be had: written here, as it always was */
+        char temp[SwanStationPS5_PATH_MAX + 8];
+        snprintf(temp, sizeof(temp), "%s.tmp", card_pending_path);
+        FILE *f = fopen(temp, "wb");
+        bool ok = f && fwrite(card_pending, 1, card_pending_size, f) == card_pending_size;
+        if (f)
+            ok = fclose(f) == 0 && ok;
+        ok = ok && rename(temp, card_pending_path) == 0;
+        SwanStationPS5_log("host: memory card %s %s", card_pending_path, ok ? "saved" : "could not be saved");
+        pthread_mutex_lock(&card_lock);
+        card_has_pending = false;
+        card_failed = !ok;
+        pthread_mutex_unlock(&card_lock);
+    }
+    if (wait)
+        card_writer_wait();
+}
+
+static void card_flush(void)
+{
+    card_flush_now(false);
 }
 
 /* ---------------------------------------------------------------- API */
@@ -3027,6 +3254,35 @@ bool host_load(const char *game_path, const char *serial, const Paths *paths, co
     STEP("retro_load_game");
     disc_restore(game_path);
     struct retro_game_info info = {game_path, NULL, 0, NULL};
+#if defined(STATION_VB)
+    /* Beetle VB takes the cartridge from memory, not from its path (need_fullpath false): read it whole (a Virtual Boy
+     * cartridge is 2 MB at most in practice; up to 16 MB is accepted). Kept until the next game: the core reads it
+     * as it loads. */
+    {
+        static uint8_t *vb_rom;
+        free(vb_rom);
+        vb_rom = NULL;
+        FILE *f = fopen(game_path, "rb");
+        long size = -1;
+        if (f && fseek(f, 0, SEEK_END) == 0)
+            size = ftell(f);
+        if (f && size > 0 && size <= (16l << 20) && fseek(f, 0, SEEK_SET) == 0 && (vb_rom = malloc((size_t)size)) &&
+            fread(vb_rom, 1, (size_t)size, f) == (size_t)size)
+        {
+            info.data = vb_rom;
+            info.size = (size_t)size;
+        }
+        if (f)
+            fclose(f);
+        if (!info.data)
+        {
+            SwanStationPS5_log("host: couldn't read %s (%ld bytes)", game_path, size);
+            snprintf(error, error_size, "The game file couldn't be read.");
+            core->deinit();
+            return false;
+        }
+    }
+#endif
     sbi_missing = false;
     core_stopped = false;
     if (!core->load_game(&info))
@@ -3227,7 +3483,7 @@ void host_unload(void)
 #if defined(STATION_EMU_THREAD)
     emu_stop();
 #endif
-    card_flush();
+    card_flush_now(true); /* written before the game goes */
     disc_remember();
     core->unload_game();
 #if defined(SwanStationPS5_VULKAN)
@@ -3237,6 +3493,9 @@ void host_unload(void)
     loaded = false;
     state_size = 0;
     frame_data = NULL;
+#if defined(STATION_VB)
+    stereo_reset();
+#endif
     for (int i = 0; i < SwanStationPS5_MAX_PADS; ++i)
         plat_rumble(i, 0, 0);
 }
@@ -3524,6 +3783,14 @@ static void apply_devices_for(bool analog)
                                gun_device == 2 ? "Justifier" : "Menacer");
         return;
     }
+#elif defined(STATION_VB)
+    if (core == &BEETLE_VB)
+    {
+        /* the Virtual Boy's one controller (its two D-pads: input_state_cb) */
+        (void)analog;
+        core->set_controller_port_device(0, RETRO_DEVICE_JOYPAD);
+        return;
+    }
 #endif
     /* DualShock starts in digital mode, so it is also safe for digital-only games. */
     unsigned device = analog ? RETRO_DEVICE_SUBCLASS(RETRO_DEVICE_ANALOG, (core == &SWANSTATION ? 0 : 1))
@@ -3592,6 +3859,9 @@ int host_sample_rate(void)
 
 float host_aspect(void)
 {
+#if defined(STATION_VB)
+    return stereo_aspect(); /* the view's shape, not the core's frame's (both eyes) */
+#endif
     return av_info.geometry.aspect_ratio > 0.0f ? av_info.geometry.aspect_ratio : 4.0f / 3.0f;
 }
 

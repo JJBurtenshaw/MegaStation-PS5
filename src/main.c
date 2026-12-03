@@ -44,6 +44,10 @@
 #include "ui/sfx.h"
 #include "ui/text.h"
 #include "ui/theme.h"
+#if defined(STATION_VR)
+#include "platform/vk/vk_present.h"
+#include "platform/vr/vr.h"
+#endif
 
 #include <dirent.h>
 #include <stdio.h>
@@ -1687,6 +1691,12 @@ void app_draw_game(uint8_t dim)
     int w, h, fmt;
     size_t pitch;
     bool fresh;
+#if defined(STATION_VB) && defined(STATION_VR)
+    /* with PS VR2 on, the 3D is the headset's: the TV in 2D (Settings locks the 3D view meanwhile) */
+    host_vb_view(app.global.vr_enabled ? 0 /* STEREO_VIEW_2D */ : app.settings.vb_view, app.settings.vb_colour);
+#elif defined(STATION_VB)
+    host_vb_view(app.settings.vb_view, app.settings.vb_colour);
+#endif
     const void *pixels = host_frame(&w, &h, &pitch, &fmt, &fresh);
     if (pixels && fresh)
         plat_upload_game(pixels, w, h, pitch, fmt, app.settings.upscale, app.settings.upscale_filter);
@@ -3959,6 +3969,54 @@ static int stop_services(void *done)
 }
 #endif
 
+#if defined(STATION_VR)
+/* RedStation, with the PS VR2's screen fixed in the room: Options held for a second puts it in front of you again, as
+ * in the headset's own games. Held back while it's down, so the hold reaches nothing else; a shorter press reaches the
+ * game (Start) or the screen when it's let go, as a press of a few frames. Touchpad + Options (the game menu) is let
+ * through as it is. */
+static void vr_options_hold(PadState *pads)
+{
+    static uint64_t since[SwanStationPS5_MAX_PADS];
+    static bool done[SwanStationPS5_MAX_PADS];
+    static int pulse[SwanStationPS5_MAX_PADS];
+    const bool active = vr_state() == VR_ON && !app.global.vr_follow;
+    const uint64_t now = plat_ticks_us();
+    for (int i = 0; i < SwanStationPS5_MAX_PADS; ++i)
+    {
+        uint32_t *b = &pads[i].buttons;
+        const bool down = (*b & BIT(BTN_START)) != 0;
+        if (down && active && !(*b & BIT(BTN_MENU)) && (since[i] || !pulse[i]))
+        {
+            if (!since[i])
+                since[i] = now, done[i] = false;
+            if (!done[i] && now - since[i] >= 1000000)
+            {
+                done[i] = true;
+                vr_recentre();
+                app_toast("PS VR2: the screen is in front of you");
+                sfx_play(SFX_CLICK);
+            }
+            *b &= ~BIT(BTN_START);
+            continue;
+        }
+        if (since[i] && !down && !done[i])
+            pulse[i] = 6; /* a short press: let go, so it goes on now */
+        if (since[i] && down)
+        {
+            done[i] = true; /* the touchpad came down too (the game menu), or the headset went: Options as it is, and
+                             * nothing more when it's let go */
+            continue;
+        }
+        since[i] = 0;
+        if (pulse[i] > 0)
+        {
+            *b |= BIT(BTN_START);
+            --pulse[i];
+        }
+    }
+}
+#endif
+
 int main(int argc, char **argv)
 {
     for (int i = 1; i < argc; ++i)
@@ -3975,6 +4033,11 @@ int main(int argc, char **argv)
     plat_default_root(root, sizeof(root));
     config_paths(&app.paths, root);
 
+#if defined(STATION_VR)
+    /* RedStation: the PS VR2 system modules loaded before the storage is unlocked: after it, loading them fails
+     * (HLA-PSVR2's finding; the headset view then can't start) */
+    vr_preload();
+#endif
     /* Unlock before SDL starts any thread: the HEN changes this process's
      * credentials, which Porpoise did not survive with threads running. */
     app.sandboxed = !plat_prepare_storage(app.sandbox_reason, sizeof(app.sandbox_reason));
@@ -4263,6 +4326,9 @@ int main(int argc, char **argv)
         part_end(0, &part_t);
         const uint64_t p1_cpu = thread_cpu_us();
         plat_poll(pads, &quit);
+#if defined(STATION_VR)
+        vr_options_hold(pads);
+#endif
         {
             static uint64_t poll_worst_local;
             const uint64_t polled = plat_ticks_us() - part_t;
@@ -4334,6 +4400,31 @@ int main(int argc, char **argv)
             plat_want_fps_limit(0.0);
 #endif
         const bool part_game = app.screen == SCREEN_GAME;
+#if defined(STATION_VR)
+        /* RedStation: the headset's settings to its thread (src/platform/vr/vr.cpp), and a word when the game goes into
+         * the headset or comes out of it */
+        {
+            /* the game in 3D while it's on screen; anything else (the shelf, Settings, the game menu over the game) the
+             * TV's picture, mirrored into the headset flat (vk_mirror.inc) */
+            const bool interface = app.screen != SCREEN_GAME;
+            vr_configure(app.global.vr_enabled, app.global.vr_size, app.global.vr_distance, app.settings.vb_colour,
+                         interface, app.global.vr_follow);
+            vkp_mirror_want(interface && vr_state() == VR_ON);
+            vkp_mirror_stereo(app.global.vr_shelf3d); /* (only where nothing but the interface is on the screen) */
+            static VrState told = VR_OFF;
+            const VrState now = vr_state();
+            if (now != told)
+            {
+                if (now == VR_ON)
+                    app_toast("PS VR2: the game is in the headset");
+                else if (told == VR_ON && now == VR_LOOKING)
+                    app_toast("PS VR2: headset switched off, the game is on the TV");
+                else if (now == VR_UNSUPPORTED)
+                    app_toast_for("PS VR2: this console's firmware isn't supported yet, so the game stays on the TV", 6.0f);
+                told = now;
+            }
+        }
+#endif
 #if defined(STATION_TEST_CORE)
         /* StubStation: what it is, the first time the shelf shows (Settings > About > Startup notice) */
         static bool test_told;
@@ -4598,6 +4689,9 @@ int main(int argc, char **argv)
         app_stop_game();
     state_save_shutdown();
     config_save(&app.global, app.paths.config);
+#if defined(STATION_VR)
+    vr_shutdown(); /* the headset's session closed (VR mode off) before the title goes */
+#endif
     stats_shutdown();
     SwanStationPS5_log("shutdown: settings and stats saved");
 #if !defined(__PROSPERO__)

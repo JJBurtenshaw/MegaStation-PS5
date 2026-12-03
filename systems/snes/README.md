@@ -54,11 +54,13 @@ Low, High): all 9 runs pass.
 - **Controllers**: the Super Nintendo pad, the Super Multitap for up to four players, the Super Scope and Konami's
   Justifier light guns (aimed by pointing the DualSense, with a crosshair), and the Super NES Mouse on the touchpad.
   Each goes to the games made for it by itself (Mario Paint gets the mouse).
-- **Saves**: each game's battery save, written every few seconds while it changes. The Saves screen lists them, exports
-  and imports them, and deletes them.
+- **Saves**: each game's battery save. Every 2 seconds the app compares the game's save memory with the copy it last
+  wrote, in memory, and writes the file only when the game has changed it, on a thread of its own so the game never
+  waits on the storage; the last change is written when you quit. The Saves screen lists them, exports and imports
+  them, and deletes them.
 - **Save states**, fast forward, screenshots, a speedrun timer, per-game settings, profiles and play time.
 - **Games on NFS servers**, on USB drives and extended storage, as well as on the console.
-- In English, French, Portuguese, Spanish and Japanese.
+- In English, French, Brazilian Portuguese, Spanish and Japanese.
 
 ## Also in the app
 
@@ -66,7 +68,7 @@ Low, High): all 9 runs pass.
   nothing waits for the network while you play.
 - **Your scraped art**: covers, box backs, spines, box tops, screenshots, title screens and cartridge scans already
   scraped with Skraper, Skyscraper, ES-DE or RetroArch, beside your games, are used before anything downloaded
-  (Settings > Library > Use scraped art beside games).
+  (Settings > Library > Use scraped art beside games) (see *Covers: scrape your games with Skraper*).
 - **Zipped games and firmware packs**: a zipped game plays as it is, and a zip in the BIOS folder counts as the files
   in it.
 - **Settings from your phone**: every setting is also on a page in your phone's or computer's browser, on the same
@@ -116,7 +118,7 @@ are used too, known or not.
 
 ## Getting started
 
-1. **Download** `CycleStation-PS5-v<version>.zip` (for example `CycleStation-PS5-v1.0.0.zip`) from the
+1. **Download** `CycleStation-PS5-v<version>.zip` (for example `CycleStation-PS5-v1.1.0.zip`) from the
    [latest release](../../releases/latest) and extract it: it holds the `PPSA98646` folder.
 2. **Install the app**: copy the `PPSA98646` folder to `/data/homebrew/` over FTP, then set its permissions to `777`
    (in FileZilla: right-click the folder → *File permissions* → `777`, recurse into subdirectories). Without this, the PS5
@@ -135,6 +137,7 @@ are used too, known or not.
    /data/CycleStation/games/Seiken Densetsu 3 (Japan).zip
    ```
 7. **Restart CycleStation.** Covers download, then the shelf opens with your games.
+   Better still: scrape your games with Skraper for their real box art (*Covers: scrape your games with Skraper*, below).
 
 ### Folders
 
@@ -155,6 +158,39 @@ are used too, known or not.
 Also read: on USB drives and extended storage (`/mnt/usb0` to `/mnt/usb7`, `/mnt/ext0`, `/mnt/ext1`) a `snes/` or
 `CycleStation/` folder (Settings > System > Games folder on drives), and the NFS shares of Settings > System > NFS
 shares.
+
+## Covers: scrape your games with Skraper
+
+Your games look their best with real box art, so if you can, scrape them with [Skraper](https://www.skraper.net/) (art
+from [ScreenScraper](https://www.screenscraper.fr/)) and keep its `media` folder beside your games: in the games'
+folder, or the one above it. CycleStation uses it before anything it downloads, with downloads off too, from the
+console, a drive or an NFS share (Settings > Library > Use scraped art beside games, on by default). Select these media
+in Skraper (shown here for OutRun). Skraper's folder names don't always say what they hold, so the table below gives the
+folder each one is saved in and where CycleStation uses it.
+
+<p align="center">
+  <img src="docs/screenshots/skraper-media.png" width="100%" alt="Skraper's media for OutRun: Box 2D, Box 2D (back), Box 2D (side), Support, Screenshot, Title screenshot and Wheel">
+</p>
+
+Set Skraper's image size to fit 1920×1080, keeping the ratio. Big box scans then come down to 1080 pixels high, the
+most CycleStation uses, and smaller pictures stay as they are on ScreenScraper (they are never enlarged).
+
+<p align="center">
+  <img src="docs/screenshots/skraper-resize.png" width="63%" alt="Skraper's image size: Resize width to 1920, Resize height to 1080, Keep image ratio">
+</p>
+
+| In Skraper | Folder in `media` | What's in it | Where it shows |
+|---|---|---|---|
+| Box 2D | `box2dfront` (or `covers`), or `images` in Skraper's Recalbox layout (beside a `mix` folder, or named with a checksum) | box fronts | the front of each box on the shelf |
+| Box 2D (back), Box 2D (side) | `boxes` (or `box2dback`, `box2dside`, `box2dtop`) | box backs, sides and tops | L3 turns a box round to its back; the side goes down its spine and the top on the box's top end (Settings > Library > Box backs, Spines) |
+| Support | `support` | **cartridge scans** | the cartridge that comes up out of the box when a game starts |
+| Screenshot | `screenshot` | gameplay screenshots | a game's details |
+| Title screenshot | `screenshottitle` (or `sstitle`) | title screens | a game's details |
+| Wheel | `wheels` (or `wheel`) | logos | beside the selected game's name (Settings > Library > Game logos) |
+
+ES-DE's folders (`covers`, `backcovers`, `physicalmedia`, `screenshots`, `titlescreens`, `marquees`) and RetroArch's
+(`Named_Boxarts`, `Named_Snaps`, `Named_Titles`) work too. Anything missing is downloaded from libretro-thumbnails when
+Settings > Library > Download missing covers is on.
 
 ## Controls
 
