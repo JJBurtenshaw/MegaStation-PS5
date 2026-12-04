@@ -221,7 +221,6 @@ touchpad + R3, L3 + R3 or Options + touchpad.
 - No RetroAchievements, cheats, rewind or run-ahead yet.
 - Save states belong to the BlastEm version that made them: states from another MegaStation version may not load.
   Saves (battery saves and backup RAM) always carry over.
-- Surgical Strike (Brazil), a Sega CD 32X disc, doesn't start: it runs in no emulator yet.
 
 ## Building from source
 
