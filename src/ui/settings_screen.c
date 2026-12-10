@@ -7,6 +7,9 @@
 #pragma GCC diagnostic ignored "-Wmissing-field-initializers"
 
 #include "../app.h"
+#if defined(STATION_EMBEDDED)
+#include "../embed.h"
+#endif
 #include "../art.h"
 #include "../config.h"
 #include "../controls.h"
@@ -91,9 +94,13 @@ enum Special
     SP_CREDITS_PAGE, /* Station: opens the page of credits and licences (CREDITS_PAGE), Circle back */
     SP_DRIVES_PAGE,  /* opens the Drives page: each drive, its free space and size, its games (drives_page_fill) */
     SP_SETUP,        /* the first start's setup again (ui/setup_screen.c) */
+    SP_FACTORY,      /* every setting the factory's, once confirmed (main.c, app_factory_reset_ask) */
     SP_COVERS_ALL,   /* looks for every game's missing cover now, in the background (covers_fetch_all) */
+    SP_EXPORT_ART,   /* Supermodel's shelf: every game's pictures in a zip of media/ folders (art_export_zip) */
     SP_COVERS_CLEAR, /* deletes the covers kept on the console (covers_clear_local, art_clear_local): {Cross} twice */
     SP_CREDIT,       /* Station: one line of that page: who (its labels[0]); the help says the rest */
+    SP_HOST,         /* inside another app: one of the host's settings (embed_setting), its index in `base` */
+    SP_HOST_ACTION,  /* the same, a single label: {Cross} does it ("Sure" as its label: {Cross} twice) */
 };
 
 typedef struct
@@ -128,7 +135,7 @@ static const char *row_help(const Row *r)
 #define NO_FIELD -1, false
 
 static const char *const OFF_ON[] = {"Off", "On"};
-static const char *const SHOWN_HIDDEN[] = {"Shown", "Hidden"};
+static const char *const __attribute__((unused)) SHOWN_HIDDEN[] = {"Shown", "Hidden"};
 static const char *const CASE_SIZES[] = {"By cover", "All square", "All tall"};
 static const char *const RENDERERS[] = {"GPU (Recommended)", "CPU"};
 static const char *const INTERNAL[] = {"Native", "2x", "3x (720p)", "4x", "5x (1080p)", "6x (1440p)", "7x", "8x", "9x (4K)", "10x", "11x", "12x", "13x", "14x", "15x", "16x"};
@@ -326,8 +333,21 @@ static const Row ACHIEVEMENTS[] = {
 };
 
 static const Row LIBRARY[] = {
+#if defined(STATION_SUPERMODEL)
+    {"Shelf", "Theme", "The look of " SwanStationPS5_TITLE ": colours, fonts and the shelf's background. Your own themes come after the built-in ones: .ini files in the themes folder of " SwanStationPS5_DATA_ROOT " or at the top of an NFS share (example.ini.txt there shows how).", K_CHOICE, APPLY_NOW, SP_THEME,
+     true, INT_FIELD(theme), (const char *const *)THEME_LABELS, THEME_COUNT, 0},
+#else
     {"Shelf", "Theme", "The look of " SwanStationPS5_TITLE ": colours, fonts and the shelf's background.", K_CHOICE, APPLY_NOW, SP_THEME,
      true, INT_FIELD(theme), THEME_NAMES, THEME_COUNT, 0},
+#endif
+#if SwanStationPS5_STATION
+    {NULL, "Background", "Original: the theme's own background. Cover colour: the background takes on the colours of the selected game's cover. Black: pure black, for OLED screens (with a dark theme such as Midnight).",
+#else
+    {NULL, "Background", "Classic theme: Dark keeps the screen deep navy; Cover colour tints it with the selected game.",
+#endif
+     K_CHOICE, APPLY_NOW, SP_NONE, true, INT_FIELD(background), BACKGROUNDS, BACKGROUND_COUNT, 0},
+    {NULL, "Sort by", "The order of games on the shelf ({Options} on the shelf changes it too).", K_CHOICE,
+     APPLY_NOW, SP_NONE, true, INT_FIELD(sort_mode), SORTS, 4, 0},
     /* the pre-rendered 3D box covers are no longer used: the covers are always flat
     {NULL, "Cover art", "Flat front covers, or 3D boxes.", K_CHOICE, APPLY_NOW, SP_NONE, true,
      INT_FIELD(cover_style), COVER_STYLES, 2, 0},
@@ -356,16 +376,12 @@ static const Row LIBRARY[] = {
      APPLY_NOW, SP_NONE, true, BOOL_FIELD(art_spines), OFF_ON, 2, 0},
     {NULL, "Look for every missing cover", "Goes through the whole library now, in the background, for each game's cover that isn't here yet (the shelf only looks for the ones near the cursor): first beside the game, on the console, a drive or an NFS share (your own pictures, then art scraped by Skraper, ES-DE or RetroArch), then, with Download missing covers on, online. A cover that still can't be found can be picked by hand: on the shelf, Details, then {Square}, where Search online lists box art with names like the game's.", K_ACTION,
      APPLY_NOW, SP_COVERS_ALL, true, NO_FIELD, NULL, 0, 0},
-    {NULL, "Clear all local covers", "Deletes the covers and pictures this app keeps on the console: the ones it downloaded and its copies of art scraped beside your games. They are fetched again from your share or the internet as the shelf needs them. Covers you picked by hand, your own images in the covers folder and the bezels stay. {Cross}, then {Cross} again to be sure.", K_ACTION,
-     APPLY_NOW, SP_COVERS_CLEAR, true, NO_FIELD, NULL, 0, 0},
-#if SwanStationPS5_STATION
-    {NULL, "Background", "Original: the theme's own background. Cover colour: the background takes on the colours of the selected game's cover. Black: pure black, for OLED screens (with a dark theme such as Midnight).",
+#if defined(STATION_EMBEDDED)
+    {NULL, "Clear all local covers", "Deletes the covers and pictures this app keeps on the console: the ones it downloaded, its copies of art scraped beside your games, and the covers you picked by hand. They are fetched again from your share or the internet as the shelf needs them. Your own images in the covers folder and the bezels stay. {Cross}, then {Cross} again to be sure.", K_ACTION,
 #else
-    {NULL, "Background", "Classic theme: Dark keeps the screen deep navy; Cover colour tints it with the selected game.",
+    {NULL, "Clear all local covers", "Deletes the covers and pictures this app keeps on the console: the ones it downloaded and its copies of art scraped beside your games. They are fetched again from your share or the internet as the shelf needs them. Covers you picked by hand, your own images in the covers folder and the bezels stay. {Cross}, then {Cross} again to be sure.", K_ACTION,
 #endif
-     K_CHOICE, APPLY_NOW, SP_NONE, true, INT_FIELD(background), BACKGROUNDS, BACKGROUND_COUNT, 0},
-    {NULL, "Sort by", "The order of games on the shelf ({Options} on the shelf changes it too).", K_CHOICE,
-     APPLY_NOW, SP_NONE, true, INT_FIELD(sort_mode), SORTS, 4, 0},
+     APPLY_NOW, SP_COVERS_CLEAR, true, NO_FIELD, NULL, 0, 0},
     {"Games", "Your library",
 #if SwanStationPS5_STATION /* no achievements in this version */
      "How much you've played: games, hours, favourites and your most played.",
@@ -376,6 +392,7 @@ static const Row LIBRARY[] = {
      APPLY_NOW, SP_STATS, true, NO_FIELD, NULL, 0, 0},
     {NULL, "Memory cards", "Every game's memory card: see the saves, export a card, import one.", K_ACTION,
      APPLY_NOW, SP_MEMCARDS, true, NO_FIELD, NULL, 0, 0},
+#if !defined(STATION_EMBEDDED) /* inside Supermodel: arcade games, none tagged (Unl) */
     {NULL, "Hide unlicensed games",
 #if defined(STATION_PCE) /* TurboStation: a name without a region is a homebrew or unlicensed release too (coverflow.c) */
      "Games released without the console maker's licence, tagged (Unl) in their file names, or from an unlicensed publisher named there ((Aetherbyte), (Games Express), (cabbage)), or with no region in their file names (no (USA), (Japan)...): On hides them all (from every category and from search). Nothing is deleted.",
@@ -383,6 +400,7 @@ static const Row LIBRARY[] = {
      "Games released without the console maker's licence, tagged (Unl) in their file names, or from an unlicensed publisher named there ((Aetherbyte), (Games Express), (cabbage)): On hides them all (from every category and from search). Nothing is deleted.",
 #endif
      K_TOGGLE, APPLY_NOW, SP_NONE, true, BOOL_FIELD(hide_unlicensed), SHOWN_HIDDEN, 2, 0},
+#endif
     {NULL, "Rescan library", "Looks for games added to " SwanStationPS5_DATA_ROOT "/games or a USB drive.", K_ACTION,
      APPLY_NOW, SP_RESCAN, true, NO_FIELD, NULL, 0, 0},
 };
@@ -434,6 +452,8 @@ static const Row SYSTEM[] = {
      K_TOGGLE, APPLY_NEXT_LAUNCH, SP_UNLOCK, true, NO_FIELD, OFF_ON, 2, 0},
     {NULL, "Allow " SwanStationPS5_TITLE " in PS5SX2 Helper", "PS5SX2 Helper only unlocks the apps listed in /data/whitelist.txt. This adds " SwanStationPS5_TITLE "; reload the helper (or restart the console) afterwards.",
      K_ACTION, APPLY_NOW, SP_WHITELIST, true, NO_FIELD, NULL, 0, 0},
+    {NULL, "Reset to Factory Settings", "Every setting back to how it was when " SwanStationPS5_TITLE " was first installed, and every game's own settings removed: a fresh start if something goes wrong after an update. Your games, saves and save states are kept. Asks first.",
+     K_ACTION, APPLY_NOW, SP_FACTORY, true, NO_FIELD, NULL, 0, 0},
 };
 
 static const Row ABOUT[] = {
@@ -472,7 +492,11 @@ static const char *const VR_DISTANCES[] = {"Near (1 m)", "Middle (2 m)", "Far (4
 static const char *const VR_PLACES[] = {"Fixed in the room", "Follows your head"};
 static const char *const VR_BACKGROUNDS[] = {"Black", "As on the TV"};
 static const Row VR_ROWS[] = {
+#if defined(STATION_MD)
+    {"PS VR2", "Use PS VR2", "On: whenever a PS VR2 headset is plugged in and switched on, the game is on a big screen in it, in the dark; the TV goes on showing it too. Nuclear Rush, made for Sega's unreleased VR headset, is in 3D and looks where you turn your head (start it with this on). Switching the headset off (or this) goes back to the TV alone; the game never stops. The shelf and the menus are in it too.",
+#else
     {"PS VR2", "Use PS VR2", "On: whenever a PS VR2 headset is plugged in and switched on, the game is in it, each eye on its own screen in the dark; the TV goes on showing it too. Switching the headset off (or this) goes back to the TV alone; the game never stops. The shelf and the menus are in it too." VR_HELP_EXTRA,
+#endif
      K_TOGGLE, APPLY_NOW, SP_NONE, true, BOOL_FIELD(vr_enabled), OFF_ON, 2, 0, NULL},
     {NULL, "Screen size", "How wide the screen is in the headset: Small (36 degrees) to Huge (72 degrees).",
      K_CHOICE, APPLY_NOW, SP_NONE, true, INT_FIELD(vr_size), VR_SIZES, 4, 0, NULL},
@@ -497,15 +521,27 @@ typedef struct
 } Tab;
 
 #define TAB(n, i, r) {n, i, r, (int)(sizeof(r) / sizeof(r[0])), r}
+#if defined(STATION_EMBEDDED)
+/* Supermodel's shelf: the host plays the game, so its Display and Controls tabs hold the host's own settings
+ * (embed_setting: host_rows), the same as its menu's; the shelf's own are left out */
+static const Row HOST_DISPLAY[] = {{0}};
+static const Row HOST_CONTROLS[] = {{0}};
+#define HOST_TAB(n, i, r) {n, i, r, 0, r}
+#endif
 static Tab TABS[] = {
+#if defined(STATION_EMBEDDED)
+    HOST_TAB("Display", ICON_DEVICE_TV, HOST_DISPLAY),
+    HOST_TAB("Controls", ICON_DEVICE_GAMEPAD_2, HOST_CONTROLS),
+#else
     TAB("Display", ICON_DEVICE_TV, DISPLAY),
 #if defined(STATION_VR_UI)
     TAB("PS VR2", ICON_CARDBOARDS, VR_ROWS),
 #endif
     TAB("Graphics", ICON_SPARKLES, GRAPHICS),
     TAB("Controls", ICON_DEVICE_GAMEPAD_2, CONTROLS),
+#endif
     TAB("Sound", ICON_VOLUME, SOUND),
-#if !defined(SwanStationPS5_STATION) /* YmirStation: no achievements yet (src/ra/achievements.c) */
+#if !defined(SwanStationPS5_STATION) && !defined(STATION_EMBEDDED) /* YmirStation: no achievements yet (src/ra/achievements.c) */
     TAB("Achievements", ICON_TROPHY, ACHIEVEMENTS),
 #endif
     TAB("Library", ICON_BOOKS, LIBRARY),
@@ -921,8 +957,12 @@ static const Row __attribute__((unused)) STATION_CREDITS_FIRST[] = {
 #define CREDITS_EMULATOR STATION_CREDITS_EMULATOR
 #if defined(STATION_MD)
 #define CREDITS_EMULATOR_HELP "The Mega Drive / Genesis, Sega CD and 32X emulator, with its libretro core. GNU GPL v3 or later. With zlib (zlib License), libchdr (BSD-3-Clause) and the LZMA SDK (public domain)."
+#elif defined(STATION_SUPERMODEL)
+#define CREDITS_EMULATOR_HELP "Supermodel, the Sega Model 3 arcade emulator, by Bart Trzynadlowski, Nik Henson, Ian Curtis and others. GNU GPL v3 or later."
 #elif defined(STATION_SNES)
 #define CREDITS_EMULATOR_HELP "The Super Nintendo emulator (bsnes 115), with its libretro core and libco. GNU GPL v3 or later."
+#elif defined(STATION_STEREO)
+#define CREDITS_EMULATOR_HELP "Gearsystem (Ignacio Sanchez): the Master System emulator, its SegaScope 3-D Glasses support giving each eye. Mesen (Sour): the NES and Famicom emulator, with StereoStation's Famicom 3D System. MAME (MAMEdev): the arcade emulator, with just its four 3D games, each frame's eye from their shutters. Each with its libretro core; Gearsystem and Mesen GNU GPL v3, MAME GNU GPL v2 or later."
 #elif defined(STATION_VB)
 #define CREDITS_EMULATOR_HELP "The Virtual Boy emulator (Mednafen's, as Beetle VB), with its libretro core. GNU GPL v2 or later, used under v3. With SoftFloat (its own permissive licence) and Blip_Buffer (LGPL 2.1 or later)."
 #else
@@ -932,12 +972,30 @@ static const Row __attribute__((unused)) STATION_CREDITS_FIRST[] = {
 static const Row CREDITS_PAGE[] = {
     CREDIT("Credits", SwanStationPS5_TITLE "-PS5", CREDITS_APP_AUTHOR, SwanStationPS5_TITLE "-PS5. GNU GPL v3 or later. Made with Anthropic's Claude, directed and tested on a PS5."),
     CREDIT(NULL, "Emulator", CREDITS_EMULATOR, CREDITS_EMULATOR_HELP),
+#if defined(STATION_SUPERMODEL)
+#define SUPERMODEL_TEAM "The team as Supermodel's source code names it (its files' copyright lines and README)."
+    CREDIT("Supermodel team", "Bart Trzynadlowski", "Supermodel", "Supermodel's primary author, from its start. " SUPERMODEL_TEAM),
+    CREDIT(NULL, "Nik Henson", "Supermodel", "Supermodel team member since 2011. " SUPERMODEL_TEAM),
+    CREDIT(NULL, "Ian Curtis", "Supermodel", "Supermodel team member, author of its new 3D engine. " SUPERMODEL_TEAM),
+    CREDIT(NULL, "Harry Tuttle", "Supermodel", "Supermodel team member. " SUPERMODEL_TEAM),
+    CREDIT(NULL, "Spindizzi", "Supermodel", "Supermodel team member. " SUPERMODEL_TEAM),
+    CREDIT(NULL, "Ville Linde", "Supermodel", "Original Supermodel team member. " SUPERMODEL_TEAM),
+    CREDIT(NULL, "Stefano Teso", "Supermodel", "Original Supermodel team member. " SUPERMODEL_TEAM),
+    CREDIT(NULL, "And contributors", "Thank you", "Many more helped: ElSemi, R. Belmont, Naibo Zhang, The Guru, the MAME team and others, thanked in Supermodel's README."),
+    CREDIT(NULL, "Region settings", "libretro's Supermodel", "The Model 3 games' NVRAM region settings (Model3/NvramSettings.h), from libretro's supermodel core. GNU GPL v3."),
+    CREDIT("Interface", "Shelf", "SwanStationPS5, by AngelXex", "The interface every Station app shares: github.com/darkxex/SwanStationPS5. GNU GPL v3 or later."),
+#endif
 #if defined(SwanStationPS5_CORE_YMIR)
     CREDIT(NULL, "PS5 port of Ymir", "YmirPS5, by Wamphyre", "Ymir runs on the PS5 the way YmirPS5 runs it."),
 #endif
+#if !defined(STATION_SUPERMODEL)
     CREDIT(NULL, "Interface", "SwanStationPS5, by AngelXex", "The interface every Station app shares: github.com/darkxex/SwanStationPS5. GNU GPL v3 or later."),
 #if defined(STATION_VR)
-    CREDIT(NULL, "PS VR2", "hmd2, from Photo Splat VR by Papyszoo", "The headset library (GNU GPL v3 or later). In it: the headset's setup and frame submission from PS5VR (Husam Osman), the frame pacing from HLA-PSVR2 (theghostonline), and the eye buffers' tiled memory layout from ps5-vulkan (mpereiraesaa), which RedStation's eye drawing uses too."),
+    CREDIT(NULL, "PS VR2", "hmd2, from Photo Splat VR by Papyszoo", "The headset library (GNU GPL v3 or later). In it: the headset's setup and frame submission from PS5VR (Husam Osman), the frame pacing from HLA-PSVR2 (theghostonline), and the eye buffers' tiled memory layout from ps5-vulkan (mpereiraesaa), which the app's own eye drawing uses too."),
+#endif
+#if defined(STATION_MD) && defined(STATION_VR)
+    CREDIT(NULL, "Sega VR", "Sega of America's driver, Rich Whitehouse's research", "The Sega VR headset in port 2, for Nuclear Rush: written from Sega of America's own headset driver, in the game's source as its developer Kenneth Hurley released it, and Rich Whitehouse's account of the headset. The game's prototype was released by the Video Game History Foundation and Gaming Alexandria."),
+#endif
 #endif
     CREDIT(NULL, "3D case", "sodaraptor", "\"Hypnagogia Boundless Dreams Jewel Case\", on Sketchfab. CC BY 4.0; its printing replaced with the app's own art."),
     CREDIT(NULL, "Covers and pictures", "libretro-thumbnails", "Covers, title screens and gameplay pictures, downloaded as the shelf needs them."),
@@ -950,6 +1008,8 @@ static const Row CREDITS_PAGE[] = {
     CREDIT(NULL, "Theme fonts", "Exo 2, Titillium Web, Rajdhani, Saira", "Cut and renamed for MegaStation's themes. SIL Open Font License 1.1."),
 #elif defined(STATION_SNES)
     CREDIT(NULL, "Theme fonts", "Rubik, Nunito, Lexend, Barlow", "Cut and renamed for CycleStation's themes. SIL Open Font License 1.1."),
+#elif defined(STATION_STEREO)
+    CREDIT(NULL, "Theme fonts", "Space Grotesk, Outfit, Tomorrow, Jura", "Cut and renamed for StereoStation's themes. SIL Open Font License 1.1."),
 #elif defined(STATION_VB)
     CREDIT(NULL, "Theme fonts", "Chakra Petch, Sora, Oxanium, Red Hat Display", "Cut and renamed for RedStation's themes. SIL Open Font License 1.1."),
 #elif defined(STATION_PCE)
@@ -1017,6 +1077,43 @@ static void station_rows(Tab *tab)
 }
 #endif
 
+#if defined(STATION_EMBEDDED)
+/* The host's settings (embed_setting) whose tab is this one's, after its own rows: each a choice the host reads and
+ * writes itself (SP_HOST), the same for every game */
+static void host_rows(Tab *tab)
+{
+    const int total = embed_setting_count();
+    int extra = 0;
+    for (int i = 0; i < total; ++i)
+    {
+        EmbedSetting e;
+        extra += embed_setting(i, &e) && !strcmp(e.tab, tab->name);
+    }
+    if (!extra)
+        return;
+    Row *rows = malloc(sizeof(Row) * (size_t)(tab->count + extra));
+    if (!rows)
+        return;
+    int n = 0;
+    for (int i = 0; i < tab->count; ++i)
+        rows[n++] = tab->rows[i];
+    for (int i = 0; i < total && n < MAX_ROWS; ++i)
+    {
+        EmbedSetting e;
+        if (!embed_setting(i, &e) || strcmp(e.tab, tab->name))
+            continue;
+        /* an Off/On choice is a toggle, as the shelf's own */
+        const bool toggle = e.count == 2 && e.labels && !strcmp(e.labels[0], "Off") && !strcmp(e.labels[1], "On");
+        const bool action = e.count == 1;
+        const Row r = {e.group, e.name, e.help, action ? K_ACTION : toggle ? K_TOGGLE : K_CHOICE, APPLY_NOW,
+                       action ? SP_HOST_ACTION : SP_HOST, true, NO_FIELD, e.labels, e.count, i};
+        rows[n++] = r;
+    }
+    tab->rows = rows;
+    tab->count = n;
+}
+#endif
+
 static void ensure_rows(void)
 {
     if (ss_rows_built)
@@ -1024,7 +1121,12 @@ static void ensure_rows(void)
     ss_rows_built = true;
 #if defined(SwanStationPS5_STATION)
     for (int t = 0; t < TAB_COUNT; ++t)
+    {
         station_rows(&TABS[t]);
+#if defined(STATION_EMBEDDED)
+        host_rows(&TABS[t]);
+#endif
+    }
     return;
 #endif
     for (int t = 0; t < TAB_COUNT; ++t)
@@ -1103,6 +1205,26 @@ static void refresh_bios_rows(void)
         }
 }
 
+#if defined(STATION_SUPERMODEL)
+/* Settings > Library > Theme: the built-in themes and the custom ones, read again as Settings opens */
+static void refresh_theme_rows(void)
+{
+    theme_scan_custom(app.paths.root);
+    for (int t = 0; t < TAB_COUNT; ++t)
+        for (int k = 0; k < TABS[t].count; ++k)
+        {
+            Row *r = (Row *)&TABS[t].rows[k];
+            if (r->special == SP_THEME)
+                r->count = theme_count();
+        }
+    if (app.global.theme >= theme_count())
+    {
+        app.global.theme = THEME_DEFAULT; /* (its file is gone) */
+        theme_apply(app.global.theme);
+    }
+}
+#endif
+
 static void sync_framegen_rows(void)
 {
     for (int t = 0; t < TAB_COUNT; ++t)
@@ -1128,6 +1250,9 @@ void settings_opened(void)
         video_out_at_start = app.global.video_out;
     sync_framegen_rows();
     refresh_bios_rows();
+#if defined(STATION_SUPERMODEL)
+    refresh_theme_rows();
+#endif
     S.cursor = -1;
     S.remap = false;
     S.players = false;
@@ -1341,6 +1466,13 @@ static int read_value(const Row *r)
     case SP_HDTEX: return hdtex_on(target(r)) ? 1 : 0;
     case SP_HARDCORE: return ra_hardcore();
     case SP_UNLOCK: return app.unlock_setting;
+#if defined(STATION_EMBEDDED)
+    case SP_HOST:
+    {
+        const int v = embed_setting_get(r->base);
+        return v < 0 ? 0 : v >= r->count ? r->count - 1 : v;
+    }
+#endif
     default: break;
     }
     if (r->offset < 0)
@@ -1385,7 +1517,7 @@ static bool vr_waiting(const Row *r)
  * shows 2D then: app_draw_game) */
 static bool vr_owns(const Row *r)
 {
-#if defined(STATION_VR) && defined(STATION_VB)
+#if defined(STATION_VR) && (defined(STATION_VB) || defined(STATION_STEREO))
     return app.global.vr_enabled && r->offset == (int)offsetof(Settings, vb_view);
 #else
     (void)r;
@@ -1404,6 +1536,13 @@ static void write_value(const Row *r, int v)
         app_toast("Turn on Use PS VR2 first");
         return;
     }
+#if defined(STATION_MD) && defined(STATION_VR)
+    if (r->offset == (int)offsetof(Settings, stereo_shift) && !host_segavr() && !bulk_reset)
+    {
+        app_toast("For Nuclear Rush only: set it from the game menu while it runs, with Use PS VR2 on");
+        return;
+    }
+#endif
     if (vr_owns(r) && !bulk_reset)
     {
         app_toast("PS VR2 is on: the 3D is in the headset, the TV shows 2D. Turn off Use PS VR2 to choose a 3D view.");
@@ -1444,6 +1583,17 @@ static void write_value(const Row *r, int v)
         app.unlock_setting = v != 0;
         plat_set_unlock_disabled(!app.unlock_setting);
         return;
+#if defined(STATION_EMBEDDED)
+    case SP_HOST:
+    {
+        const char *note = embed_setting_set(r->base, v);
+        if (note && note[0])
+            app_toast(note);
+        if (embed_games_changed())
+            app_rescan(); /* (Supermodel's Hide games that don't work) */
+        return;
+    }
+#endif
     default:
         break;
     }
@@ -1554,6 +1704,7 @@ static const char *value_label(const Row *r, char *buf, size_t size)
     switch (r->special)
     {
     case SP_COVERS_CLEAR: return clear_armed(r) ? tr("Are you sure? {Cross} again to clear") : "";
+    case SP_HOST_ACTION: return clear_armed(r) ? tr("Are you sure? {Cross} again") : "";
     case SP_LANGUAGE: return i18n_name(v);
     case SP_ACCOUNT:
         if (!ra_user()[0])
@@ -2108,6 +2259,23 @@ static void nfs_put(int index, const char *text)
     settings_nfs_shares_set(list);
 }
 
+/* What a new share starts as, typed or on the phone page (remote.html): the last share's address up to its last folder
+ * (nfs://server/path/), or with none the Synology NAS's first volume */
+static void nfs_new_start(char *out, size_t size)
+{
+    static char shares[NFS_MAX_SHARES][NFS_PATH_MAX];
+    const int have = nfs_list(shares);
+    str_copy(out, size, have ? shares[have - 1] : "");
+    size_t n = strlen(out);
+    while (n && out[n - 1] == '/')
+        out[--n] = '\0';
+    char *slash = strrchr(out, '/');
+    if (slash && slash - out > 6) /* past nfs:// */
+        slash[1] = '\0';
+    else
+        str_copy(out, size, "nfs://192.168.1.171/volume1/STORAGE/"); /* a Synology NAS's first volume */
+}
+
 static void nfs_edited(const char *text)
 {
     nfs_put(S.nfs_editing, text);
@@ -2142,18 +2310,7 @@ static void nfs_page(uint32_t pressed)
         if (S.nfs_cursor < have)
             str_copy(start, sizeof(start), shares[S.nfs_cursor]);
         else
-        {
-            /* the last share's address up to its last folder: nfs://server/path/ */
-            str_copy(start, sizeof(start), have ? shares[have - 1] : "");
-            size_t n = strlen(start);
-            while (n && start[n - 1] == '/')
-                start[--n] = '\0';
-            char *slash = strrchr(start, '/');
-            if (slash && slash - start > 6) /* past nfs:// */
-                slash[1] = '\0';
-            else
-                str_copy(start, sizeof(start), "nfs://192.168.1.171/volume1/STORAGE/"); /* a Synology NAS's first volume */
-        }
+            nfs_new_start(start, sizeof(start));
         sfx_play(SFX_SELECT);
         textinput_open(SCREEN_SETTINGS, S.nfs_cursor < have ? "NFS shares" : "Add an NFS share",
                        "Type the share's nfs:// address. Example: nfs://192.168.1.85/" STATION_USB_FOLDER, start, nfs_edited);
@@ -2385,10 +2542,17 @@ static void draw_help(const Row *r)
     if (r->offset == (int)offsetof(Settings, theme) && y + 80 < top + 630)
     {
         /* the theme chosen: what it looks like */
+#if defined(STATION_SUPERMODEL)
+        const int t = app.global.theme;
+        text_draw_fit(x + 32, y, 24, FONT_BOLD, TH_TEXT, ALIGN_LEFT, w - 64, tr(theme_label(t)));
+        y += 38;
+        y += draw_wrapped_fit(x + 32, y, w - 64, 22, TH_TEXT_DIM, tr(theme_about_line(t)), top + 630 - y) + 20;
+#else
         const int t = app.global.theme >= 0 && app.global.theme < THEME_COUNT ? app.global.theme : 0;
         text_draw_fit(x + 32, y, 24, FONT_BOLD, TH_TEXT, ALIGN_LEFT, w - 64, tr(THEME_NAMES[t]));
         y += 38;
         y += draw_wrapped_fit(x + 32, y, w - 64, 22, TH_TEXT_DIM, tr(THEME_ABOUT[t]), top + 630 - y) + 20;
+#endif
     }
 #endif
     if (r->offset == (int)offsetof(Settings, video_out) && r->global_only && y + 110 < top + 630)
@@ -2700,7 +2864,7 @@ static void draw_rows(void)
                 r->special == SP_DRIVES_PAGE)
                 text_draw_fit(right - 50, ry + 24, 22, FONT_REGULAR, TH_TEXT_SOFT, ALIGN_RIGHT, w - 520,
                               value_label(r, buf, sizeof(buf)));
-            else if (r->special == SP_COVERS_CLEAR && clear_armed(r)) /* the second {Cross} to be sure */
+            else if ((r->special == SP_COVERS_CLEAR || r->special == SP_HOST_ACTION) && clear_armed(r)) /* the second {Cross} to be sure */
                 text_draw_fit(right - 50, ry + 24, 22, FONT_BOLD, TH_FOCUS, ALIGN_RIGHT, w - 520,
                               value_label(r, buf, sizeof(buf)));
             break;
@@ -2835,12 +2999,50 @@ static void activate(const Row *r)
                        "Type the folder name: games are looked for on /mnt/ext0/, /mnt/ext1/ and /mnt/usb0/ to /mnt/usb7/",
                        app.global.usb_folder, usb_folder_set);
         return;
+#if defined(STATION_SUPERMODEL)
+    case SP_EXPORT_ART:
+    {
+        char zip[SwanStationPS5_PATH_MAX], note[SwanStationPS5_PATH_MAX + 64];
+        const int n = art_export_zip(zip, sizeof(zip));
+        if (n > 0)
+            snprintf(note, sizeof(note), tr("%d pictures saved to %s"), n, zip);
+        app_toast_for(n > 0 ? note : n == 0 ? "No pictures on the console to export" : "Couldn't write the zip",
+                      n > 0 ? 6.0f : 2.5f);
+        sfx_play(n > 0 ? SFX_SELECT : SFX_BACK);
+        return;
+    }
+#endif
     case SP_COVERS_ALL:
+#if defined(STATION_SUPERMODEL)
+        app_toast(covers_fetch_all(false) ? "Looking for every game's cover on the console and your shares"
+                                          : "Already looking");
+        sfx_play(SFX_SELECT);
+        return;
+#endif
         /* beside the games first (shares included), then online only when downloads are on and the network is there:
          * downloads off is not an error, the search just stays local (covers.c, produce) */
         sfx_play(SFX_SELECT);
         app_toast(covers_fetch_all(false) ? "Looking for every missing cover" : "Already looking for the missing covers");
         return;
+#if defined(STATION_EMBEDDED)
+    case SP_HOST_ACTION:
+    {
+        const bool sure = r->labels && r->labels[0] && !strcmp(r->labels[0], "Sure");
+        if (sure && !clear_armed(r))
+        {
+            CLEAR.row = r;
+            CLEAR.until = plat_ticks_us() + 5000000u; /* five seconds to be sure */
+            sfx_play(SFX_CLICK);
+            return;
+        }
+        CLEAR.row = NULL;
+        sfx_play(SFX_SELECT);
+        const char *note = embed_setting_set(r->base, 0);
+        if (note && note[0])
+            app_toast(note);
+        return;
+    }
+#endif
     case SP_COVERS_CLEAR:
     {
         if (!clear_armed(r))
@@ -2873,6 +3075,9 @@ static void activate(const Row *r)
         S.scroll = 0;
         S.sel_y = -1;
         return;
+    case SP_FACTORY:
+        app_factory_reset_ask();
+        return;
     case SP_SETUP:
         if (app.game)
         {
@@ -2888,6 +3093,9 @@ static void activate(const Row *r)
         drives_page_fill();
         if (!DRIVES_TAB.count)
         {
+            SwanStationPS5_log("settings: no drive's space could be read (/data: %lld MB free; %s: errno %d)", drive_free_mb("/data"),
+                               drive_space_step, drive_space_errno);
+            app_toast("The drives' space could not be read");
             sfx_play(SFX_BACK);
             return;
         }
@@ -3386,9 +3594,20 @@ int settings_json(char *out, size_t size)
     for (int t = 0; t < TAB_COUNT; ++t)
         if (TABS[t].base == SYSTEM)
             nfs_tab = t;
+#if defined(STATION_NO_SAVES_SCREEN)
+    const char *saves_json = "\"saves\":false,"; /* no Saves tab on the phone either */
+#else
+    const char *saves_json = "";
+#endif
     PUT("],\"nfs\":{\"tab\":%d,\"shares\":", nfs_tab);
     at = json_text(out, size, at, app.global.nfs_shares);
-    PUT("},\"ra\":{\"tab\":%d,\"signed_in\":%s,\"user\":", ra_tab, ra_signed_in() ? "true" : "false");
+    {
+        char start[NFS_PATH_MAX];
+        nfs_new_start(start, sizeof(start)); /* the phone's "Add a share" box starts with it, as the console's does */
+        PUT(",\"start\":");
+        at = json_text(out, size, at, start);
+    }
+    PUT("},%s\"ra\":{\"tab\":%d,\"signed_in\":%s,\"user\":", saves_json, ra_tab, ra_signed_in() ? "true" : "false");
     at = json_text(out, size, at, ra_user());
     PUT(",\"profile\":");
     at = json_text(out, size, at, profiles_name(profiles_current()));

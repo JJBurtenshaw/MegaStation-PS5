@@ -50,9 +50,16 @@ STATION_DEFINITIONS := STATION_SYSTEM_VB=1
 APP_CORE ?= beetle-vb
 APP_PARAM ?= systems/vb/sce_sys/param.json
 APP_SCE_SYS ?= systems/vb/sce_sys
+else ifeq ($(SYSTEM),stereo)
+# StereoStation: the 3D games of the Master System (Gearsystem), the NES and Famicom (Mesen) and the arcade (MAME), in 3D
+# (src/core/stereo_rgb.c)
+STATION_DEFINITIONS := STATION_SYSTEM_STEREO=1
+APP_CORE ?= stereo
+APP_PARAM ?= systems/stereo/sce_sys/param.json
+APP_SCE_SYS ?= systems/stereo/sce_sys
 # NEW-STATION: a new system's block goes here (tools/new-station.py writes it)
 else
-$(error SYSTEM must be saturn, pce, md, snes, vb or stub (or a system tools/new-station.py added))
+$(error SYSTEM must be saturn, pce, md, snes, vb, stereo or stub (or a system tools/new-station.py added))
 endif
 export SYSTEM
 # RC=N: a release candidate, its version X.Y.Z-rcN (src/SwanStationPS5.h), its zip <App>-PS5-vX.Y.Z-rcN.zip
@@ -63,6 +70,17 @@ endif
 STATION_DEFINITIONS += STATION_RC=$(RC)
 endif
 export RC
+# BETA=N: a beta, the same way: X.Y.Z-betaN, its zip <App>-PS5-vX.Y.Z-betaN.zip (not with RC)
+ifneq ($(BETA),)
+ifneq ($(RC),)
+$(error RC and BETA together: one or the other)
+endif
+ifeq ($(shell echo '$(BETA)' | grep -xE '[1-9][0-9]*'),)
+$(error BETA must be a number from 1: BETA=1 builds X.Y.Z-beta1)
+endif
+STATION_DEFINITIONS += STATION_BETA=$(BETA)
+endif
+export BETA
 
 # v2: Vulkan through the linked RADV driver (APP_VULKAN=0 builds without it).
 APP_VULKAN ?= 1
@@ -188,6 +206,30 @@ APP_ASSETS_OVERLAY ?= systems/vb/assets
 BEETLE_VB_SOURCE ?= third_party/beetle-vb
 APP_CORE_LICENSES ?= $(BEETLE_VB_SOURCE)/COPYING:LICENSE-Beetle-VB.txt
 APP_THIRD_PARTY ?= systems/vb/THIRD-PARTY.txt
+else ifeq ($(APP_CORE),stereo)
+# StereoStation: Gearsystem's and Mesen's libretro cores (tools/build-gearsystem.sh, tools/build-mesen.sh), no libchdr
+# (src/ra/chd_reader.c does without); the other systems' data and theme fonts left out, and the other systems'
+# cartridges' pictures
+SwanStationPS5_STEREO := build/gearsystem-ps5/libgearsystem.a build/mesen-ps5/libmesen.a build/mame-ps5/libmame.a
+APP_ASSETS_EXCLUDE ?= sbi_files cheats-index.txt chtdb-index.txt chtdb-patches-index.txt bezels-index.txt \
+	boxarts-index.txt snaps-index.txt titles-index.txt game-kinds.txt game-tips.txt qr-github.png \
+	saturn-bezels-index.txt saturn-boxarts-index.txt saturn-snaps-index.txt saturn-titles-index.txt \
+	pce-bezels-index.txt pce-boxarts-index.txt pce-snaps-index.txt pce-titles-index.txt \
+	pcecd-bezels-index.txt pcecd-boxarts-index.txt pcecd-snaps-index.txt pcecd-titles-index.txt \
+	sgx-bezels-index.txt sgx-boxarts-index.txt sgx-snaps-index.txt sgx-titles-index.txt \
+	md-bezels-index.txt md-boxarts-index.txt md-snaps-index.txt md-titles-index.txt \
+	mdcd-bezels-index.txt mdcd-boxarts-index.txt mdcd-snaps-index.txt mdcd-titles-index.txt \
+	32x-bezels-index.txt 32x-boxarts-index.txt 32x-snaps-index.txt 32x-titles-index.txt \
+	snes-bezels-index.txt snes-boxarts-index.txt snes-snaps-index.txt snes-titles-index.txt \
+	fonts/IBMPlexSans-400.ttf fonts/IBMPlexSans-600.ttf fonts/Fraunces-600.ttf fonts/WorkSans-400.ttf \
+	case_cart_md.png case_cart_32x.png case_cart_snes.png case_cart_sfc.png
+APP_ASSETS_OVERLAY ?= systems/stereo/assets
+GEARSYSTEM_SOURCE ?= third_party/gearsystem
+MESEN_SOURCE ?= third_party/mesen
+MAME_SOURCE ?= third_party/mame
+APP_CORE_LICENSES ?= $(GEARSYSTEM_SOURCE)/LICENSE:LICENSE-Gearsystem.txt $(MESEN_SOURCE)/LICENSE:LICENSE-Mesen.txt \
+	$(MAME_SOURCE)/COPYING:LICENSE-MAME.txt
+APP_THIRD_PARTY ?= systems/stereo/THIRD-PARTY.txt
 else ifeq ($(APP_CORE),ymir)
 # libretro.h still comes from SwanStation's source (headers only); libchdr's headers are Ymir's own, copied by
 # tools/build-ymir.sh, so src/ra/chd_reader.c reads its structures as the libchdr it calls lays them out.
@@ -225,7 +267,7 @@ endif
 # Frame generation (AMD FSR 3's frame interpolation, from PS5SX2), built by tools/build-framegen.sh
 SwanStationPS5_FRAMEGEN := build/framegen-ps5/libframegen.a
 endif
-APP_STATIC_ARCHIVES ?= $(SwanStationPS5_LIBNFS) $(SwanStationPS5_RCHEEVOS) $(SwanStationPS5_YMIR) $(SwanStationPS5_GEARGRAFX) $(SwanStationPS5_BLASTEM) $(SwanStationPS5_BSNES) $(SwanStationPS5_BEETLE_VB) $(SwanStationPS5_SWANSTATION) $(SwanStationPS5_FRAMEGEN)
+APP_STATIC_ARCHIVES ?= $(SwanStationPS5_LIBNFS) $(SwanStationPS5_RCHEEVOS) $(SwanStationPS5_YMIR) $(SwanStationPS5_GEARGRAFX) $(SwanStationPS5_BLASTEM) $(SwanStationPS5_BSNES) $(SwanStationPS5_BEETLE_VB) $(SwanStationPS5_STEREO) $(SwanStationPS5_SWANSTATION) $(SwanStationPS5_FRAMEGEN)
 APP_RUNTIME_MODULES ?=
 # fcntl: console_curl. The allocator family: ps5_heap.c (the C heap is too small). The file family: src/nfs/nfs.cpp
 # (a game on an /nfs share is read through libnfs by the scan and by the core alike).
@@ -268,6 +310,10 @@ USE_CCACHE ?= 1
 export BUILD_JOBS USE_CCACHE
 export HOST_CC HOST_CXX HOST_TEST_CFLAGS HOST_TEST_CXXFLAGS HOST_TEST_LDFLAGS
 export APP_VULKAN APP_DEFINITIONS APP_INCLUDE_PATHS APP_STATIC_ARCHIVES APP_RUNTIME_MODULES APP_WRAP_SYMBOLS
+# StereoStation's picture lists (tools/make-art-index.py --stereo), left out of the other apps
+ifneq ($(APP_CORE),stereo)
+APP_ASSETS_EXCLUDE += $(foreach p,sms nes fds fbneo,$(foreach k,boxarts snaps titles,$(p)-$(k)-index.txt))
+endif
 export APP_COMPAT_ATTRIBUTE3 APP_SOURCE_DIR APP_PARAM APP_SCE_SYS APP_ASSETS APP_ASSETS_OVERLAY APP_THIRD_PARTY APP_ROOT_FILES APP_ASSETS_EXCLUDE APP_CORE_LICENSES
 export APP_LAPY_HELPER
 export PACBREW_PACKAGES PACBREW_INCLUDE_PATHS PACBREW_STATIC_ARCHIVES
@@ -309,6 +355,8 @@ test-vr:
 	@mkdir -p build/tests
 	@$(HOST_CXX) -std=c++17 -O1 -pthread -Isrc tests/test_vr_fixed.cpp -o build/tests/test_vr_fixed
 	@build/tests/test_vr_fixed | tail -1
+	@$(HOST_CXX) -std=c++17 -O1 -pthread -Isrc tests/test_vr_md.cpp -o build/tests/test_vr_md
+	@build/tests/test_vr_md | tail -1
 
 .PHONY: test-stereo
 test-stereo:
@@ -556,6 +604,11 @@ ifeq ($(APP_CORE),bsnes)
 endif
 ifeq ($(APP_CORE),beetle-vb)
 	@bash tools/build-beetle-vb.sh
+endif
+ifeq ($(APP_CORE),stereo)
+	@bash tools/build-gearsystem.sh
+	@bash tools/build-mesen.sh
+	@bash tools/build-mame.sh
 endif
 ifeq ($(APP_VULKAN),1)
 ifeq ($(APP_CORE),swanstation)
