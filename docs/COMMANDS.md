@@ -124,6 +124,10 @@ cd ~/StubStation && tools/station/build.sh md && tools/station/release.sh md
   cd ~/StubStation && git commit -am "MegaStation 1.0.2"
   ```
 
+- **What's new:** a new version's release page lists `docs/release-notes/<system>.md` (for MegaStation, `md.md`). Its
+  first line is the version it describes, `## 1.0.2`, then the changes, one `- ` line each. Rewrite it for each new
+  version and commit it with the version bump: `release.sh` won't publish a new version whose notes name another one.
+  With no file, the release has no "What's new".
 - **Release candidate** (to try a new version on your PS5 first, and the update to it): with the new version set as
   above, build it with `RC=1` (then `RC=2`, and so on) and send it to the console. It is never published:
 
@@ -131,6 +135,7 @@ cd ~/StubStation && tools/station/build.sh md && tools/station/release.sh md
   cd ~/StubStation && RC=1 tools/station/build.sh md && tools/station/upload.sh md
   ```
 
+  `BETA=1` does the same for a beta, shown as `1.0.2-beta1` (use one or the other for a version, not both).
   The app shows its version as `1.0.2-rc1`. Once you publish 1.0.2 (the command above, without `RC`), its updater offers
   it 1.0.2: a release is newer than its own candidates. `release.sh` refuses to run with `RC` set, or when the last build
   was a candidate, so build without it first.
@@ -225,7 +230,7 @@ Each runs from the checkout and starts with `cd ~/StubStation`. All of them are 
 | StubStation | `stub` | PPSA98644 | 1.1.0 | `systems/stub/` | JJBurtenshaw/StubStation-PS5 (the `station` branch) |
 | YmirStation | `saturn` | PPSA98642 | 1.1.0 | `systems/saturn/` | JJBurtenshaw/YmirStation-PS5 |
 | TurboStation | `pce` | PPSA98643 | 1.1.0 | `systems/pce/` | JJBurtenshaw/TurboStation-PS5 |
-| MegaStation | `md` | PPSA98645 | 1.1.0 | `systems/md/` | JJBurtenshaw/MegaStation-PS5 |
+| MegaStation | `md` | PPSA98645 | 1.1.1 | `systems/md/` | JJBurtenshaw/MegaStation-PS5 |
 | CycleStation | `snes` | PPSA98646 | 1.1.0 | `systems/snes/` | JJBurtenshaw/CycleStation-PS5 |
 | RedStation | `vb` | PPSA98647 | 1.0.0 | `systems/vb/` | JJBurtenshaw/RedStation-PS5 (`PUBLIC=1` the first time: `tools/station/release-one.sh` makes it) |
 

@@ -2,12 +2,13 @@
 
 # RedStation-PS5
 
-**Accurate Virtual Boy emulation for jailbroken PS5, in 3D**, by JJBurtenshaw.
+**Virtual Boy emulation for jailbroken PS5, made for PS VR2**, by JJBurtenshaw.
 
-RedStation runs [Beetle VB](https://github.com/libretro/beetle-vb-libretro), Mednafen's Virtual Boy emulator, inside
-the interface of [SwanStationPS5](https://github.com/darkxex/SwanStationPS5) by AngelXex, reworked for the Virtual Boy.
-The Virtual Boy showed each eye its own picture: RedStation keeps them apart from the emulator to the screen, for a
-PS VR2 headset, a 3D TV, anaglyph glasses, or one eye in 2D.
+RedStation runs [Beetle VB](https://github.com/libretro/beetle-vb-libretro), Mednafen's Virtual Boy emulator, inside the
+interface of [SwanStationPS5](https://github.com/darkxex/SwanStationPS5) by AngelXex, reworked for the Virtual Boy. It
+was made for the PS VR2 and tested with it: put the headset on and the Virtual Boy's games are in 3D in front of you,
+red on black, as in the Virtual Boy's own visor. Without a headset, they play on a 3D TV, with anaglyph glasses, or in 2D
+on any TV.
 
 <p align="center">
   <img src="systems/vb/docs/screenshots/shelf.jpg" width="49%" alt="The shelf: Red Alarm in front, with its logo, between its Japanese box and SD Gundam Dimension War">
@@ -16,47 +17,71 @@ PS VR2 headset, a 3D TV, anaglyph glasses, or one eye in 2D.
   <img src="systems/vb/docs/screenshots/game-menu.jpg" width="49%" alt="The game menu over Virtual Boy Wario Land, with its save state slots">
 </p>
 
-> **With a PS VR2 headset:** turn on Settings > PS VR2 > Use PS VR2, then plug the headset in and switch it on. The game,
-> the shelf and the menus are all in it, and holding Options recentres the screen in front of you.
-
 ## Accuracy first
+
+RedStation is built to play games as the console does:
 
 - **The accurate CPU**: Beetle VB's V810 is timed instruction by instruction, its pipeline included, instead of the fast
   approximation. The Virtual Boy is a small machine, so this costs the PS5 almost nothing.
-- **Both eyes, always**: the emulator always draws both eyes, as the console's two displays did, each pixel as bright as
-  the game set that LED. Colour, 3D view and headset are chosen after that, so changing them never changes how the game
-  runs, and never needs a restart.
-- **Each game at its own pace**: the Virtual Boy refreshes 50.27 times a second, far from a TV's 60. Every frame is shown
-  when the game's own clock says, not rounded to the TV's refresh. On a TV with VRR the TV follows the game, so no frame
-  is dropped or shown twice.
+- **The game's own 3D**: the emulator always draws the picture for both eyes, as the console's two displays showed it.
+  The colour and the 3D view are chosen afterwards, so changing them never changes how the game runs.
+- **Each game at its own pace**: the Virtual Boy refreshes 50.27 times a second, not 60. Every frame is shown when the
+  game's own clock says. On a TV with VRR the TV follows the game, so no frame is dropped or shown twice.
 
-## The 3D views
+## Made for PS VR2
 
-The Virtual Boy shows depth through parallax: each eye's picture is drawn a little to the side of the other's. Settings
-> Display > 3D view chooses how both reach you:
+RedStation was designed around the PS VR2 and tested with it (firmware 13.40):
 
-| View | For | What you see |
-|---|---|---|
-| **PS VR2** (Settings > PS VR2) | a PS VR2 headset | each eye its own picture, on a screen floating in the dark, as in the Virtual Boy's visor |
-| **One eye (2D)** | any TV | the left eye's picture, red on black |
-| **Red/cyan glasses**, **Red/blue glasses** | anaglyph glasses | both eyes at once, in 3D |
-| **3D TV** | a 3D TV or monitor in its side-by-side mode | both eyes side by side, each in its half of the screen |
-| **Cross-eyed** | your own eyes | both side by side, the right eye's on the left: cross your eyes until they meet |
+- **The Virtual Boy, as it was meant to be seen**: the game in 3D on a big screen in the dark, red on black.
+- **Easy to start**: turn on Settings > PS VR2 > Use PS VR2 (or on the first start's PS VR2 page). Whenever the headset
+  is plugged in and switched on, the game is in it. The TV keeps showing the game in 2D.
+- **A screen fixed in the room**: look around it as you like. Hold Options for a second to bring it back in front of you.
+- **Your size and distance**: Screen size (36 to 72 degrees wide), Distance (1, 2 or 4 m) and Screen (fixed in the room,
+  or following your head).
+- **The whole app in the headset**: the shelf and the menus are there too, the game boxes in 3D (Settings > PS VR2 >
+  3D shelf, Background).
+- **Switch the headset off** and the game carries on on the TV.
+- **Firmware**: the headset works on firmware 5.50 to 13.60. On other firmware, or with no headset, the game plays on
+  the TV as usual.
 
-With Use PS VR2 on, the 3D is the headset's: 3D view is locked and the TV shows the one-eye 2D picture. Turn Use PS VR2
-off to choose a TV view again.
+## Highlights
 
-**PS VR2**: turn on Settings > PS VR2 > Use PS VR2 (or on the first start's PS VR2 page). Whenever a headset is plugged
-in and switched on, the game is in it, each eye on its own screen in the dark; the TV keeps showing the game. The screen
-stays put in the room, in front of where you faced when the headset came on, so you can turn your head and look around
-it; hold Options for a second to bring it in front of you again, as in the headset's own games. Screen size (36 to 72 degrees wide), Distance (1, 2 or 4 m: the
-game's own 3D sits in front of and behind it) and Screen (Fixed in the room, or Follows your head, staying in front of
-your eyes wherever you look) are beside it. Switch the headset off and the game carries on on the TV. The shelf and the
-menus are in the headset too, the shelf's boxes in 3D on black (Settings > PS VR2 > 3D shelf, Background). It needs a firmware whose VR libraries the headset code knows
-(5.50 to 13.60; tested on 13.40). On any other, or with no headset, the game is on the TV as usual.
+- **3D without a headset too** (Settings > Display > 3D view): red/cyan or red/blue glasses, a 3D TV's side-by-side
+  mode, cross-eyed viewing (not recommended: it strains the eyes), or 2D on any TV.
+- **The LEDs' colour**: the Virtual Boy's red, or white, green, amber or blue.
+- **A shelf of Virtual Boy boxes** in 3D. When a game starts, its cartridge rises out of the box. Covers, title screens
+  and gameplay pictures download by themselves.
+- **Both D-pads**: the right stick is the Virtual Boy's right D-pad, or the face buttons can be (Settings > Controls).
+- **Saves**: each game's battery save, written only when the game changes it. The Saves screen lists them, exports and
+  imports them, and deletes them.
+- **Save states**, fast forward, screenshots, a speedrun timer, per-game settings, profiles and play time.
+- **Games on NFS servers**, on USB drives and extended storage, as well as on the console.
+- In English, French, Brazilian Portuguese, Spanish and Japanese.
 
-**Colour**: the LEDs' red as on the Virtual Boy, or white, green, amber or blue (the anaglyph views use the glasses'
-colours).
+## What's new
+
+The interface's latest round of improvements, shared by every Station app:
+
+- **Brazilian Portuguese** throughout: the Portuguese translation is Português (Brasil), every line reread (tela,
+  console, arquivo, controle, salvar).
+- **Drives' free space** shows on consoles where it read nothing before: it's read again through the system's own file
+  calls, and never guessed.
+- **Settings > Library**: Background and Sort by sit with Theme, in the Shelf group at the top.
+- **One interface for every app**: this app's interface is the one every Station app shares, also used as the shelf of a
+  Supermodel (Sega Model 3) port in progress, so every app gets the same fixes.
+
+## Also in the app
+
+- **Your scraped art**: covers, box backs and sides, cartridge scans, screenshots, title screens and logos already
+  scraped with Skraper, Skyscraper, ES-DE or RetroArch, beside your games, are used before anything downloaded
+  (Settings > Library > Use scraped art beside games) (see *Covers: scrape your games with Skraper*).
+- **Settings from your phone**: every setting is also on a page in your phone's or computer's browser, on the same
+  network (turn it on in Settings > System > Settings from your phone, and scan its QR code); the first start's setup
+  can be done from there too, a page at a time (each ends with Continue, the last with Done). A new NFS share
+  starts with your last one's server and folder, as on the console.
+- **Eight themes**: RedStation's own four (Virtual Boy, the console's black and red; Booklet, light, like an
+  instruction booklet; Mirror Scan, a red glow with the boxes' spines under a lamp; Tripod, matte black and grey, on
+  stone) and Arcade, Bubblegum, Midnight and Terminal, each with its own colours, fonts and shelf.
 
 ## What you need
 
@@ -65,21 +90,23 @@ colours).
   home screen from `/data/homebrew/PPSA98647/`.
 - **An FTP client**, such as etaHEN's FTP server on port 2121 with FileZilla.
 - **Your own games**, dumped from cartridges you own: `.vb` (or `.vboy`), zipped or not.
+- **A PS VR2 headset**, for the 3D it was made for (or a 3D TV, or anaglyph glasses).
 - **No BIOS**: the Virtual Boy has none.
 
 > **No games or other copyrighted data are included with RedStation, and none will be provided.**
 
 ## Getting started
 
-1. **Download** `RedStation-PS5-v<version>.zip` (for example `RedStation-PS5-v1.0.0.zip`) from the [latest release](../../releases/latest) and extract it: it holds
-   the `PPSA98647` folder.
+1. **Download** `RedStation-PS5-v<version>.zip` (for example `RedStation-PS5-v1.0.0.zip`) from the
+   [latest release](../../releases/latest) and extract it: it holds the `PPSA98647` folder.
 2. **Install the app**: copy the `PPSA98647` folder to `/data/homebrew/` over FTP, then set its permissions to `777`
    (in FileZilla: right-click the folder → *File permissions* → `777`, recurse into subdirectories). Without this, the PS5
    says *"Can't start the game or app"* (CE-107750-0).
 3. **Restart ShadowMountPlus** (or the console). RedStation appears on the home screen.
-4. **Start RedStation once.** It creates its folders in `/data/RedStation/` and opens a short setup: the language, then
-   either the whole setup from your phone's or computer's browser (scan the QR code it shows, then *Finished setting
-   up*) or the setup's pages one at a time on the console. Pressing Cross through every page keeps the usual choices.
+4. **Start RedStation once.** It creates its folders in `/data/RedStation/` and opens a short setup: the language, the
+   PS VR2 page, then either the whole setup from your phone's or computer's browser (scan the QR code it shows, then
+   *Finished setting up*) or the setup's pages one at a time on the console. Pressing Cross through every page keeps
+   the usual choices.
 5. **Add your games** to `/data/RedStation/games/`, all together or in folders of your own:
    ```text
    /data/RedStation/games/Wario Land (Japan, USA).vb
@@ -141,44 +168,50 @@ Settings > Library > Download missing covers is on.
 
 ## Controls
 
-The Virtual Boy's controller has two D-pads, one for each hand.
+The Virtual Boy's controller has two D-pads, one for each thumb.
 
 | DualSense | Virtual Boy |
 |---|---|
-| D-pad (or the left stick) | left D-pad |
+| D-pad (and the left stick, if Left stick as D-pad is on) | left D-pad |
 | Right stick | right D-pad |
 | Cross, Circle | B, A |
 | L1, R1 | L, R (the triggers on the back) |
-| Create, Options | Select, Start |
+| Touchpad (a tap), Options | Select, Start |
 
-Or, in Settings > Controls > Right D-pad, **Face buttons**: Triangle, Cross, Square and Circle are the right D-pad (up,
-down, left, right), and A, B, L and R go on the shoulder buttons, as Settings > Controls > A and B chooses: A on R2 and B
-on L2 (L and R on L1 and R1), A on R1 and B on L1 (L and R on L2 and R2), or A on R1 and B on R2 (L and R on L1 and L2).
+**Face buttons as the right D-pad** (Settings > Controls > Right D-pad): Triangle, Cross, Square and Circle are the
+right D-pad (up, down, left, right), and A, B, L and R move to the shoulder buttons, as Settings > Controls > A and B
+chooses:
+
+- A on R2, B on L2 (L and R on L1 and R1)
+- A on R1, B on L1 (L and R on L2 and R2)
+- A on R1, B on R2 (L and R on L1 and L2)
+
 The right stick is the right D-pad either way.
 
 **During a game**, hold the touchpad and press: R2 fast forward, Square screenshot, Triangle start/pause the timer, Circle
 reset it. The game menu (save states, settings) opens with the buttons chosen in Settings > Controls > Game menu:
-touchpad + R3, L3 + R3 or Options + touchpad.
+touchpad + R3, L3 + R3 or Options + touchpad. In the headset, hold Options for a second to bring the screen in front of
+you.
 
-## Also in the app
+## Settings worth knowing
 
-- **Saves**: each game's battery save. Every 2 seconds the app compares the game's save memory with the copy it last
-  wrote, in memory, and writes the file only when the game has changed it, on a thread of its own so the game never
-  waits on the storage; the last change is written when you quit. The Saves screen lists them, exports and imports
-  them, and deletes them.
-- **Save states**, fast forward, screenshots, a speedrun timer, per-game settings, profiles and play time.
-- **Games on NFS servers**, on USB drives and extended storage, as well as on the console.
-- **Your scraped art**: covers, box backs and sides, cartridge scans, screenshots, title screens and logos already
-  scraped with Skraper, Skyscraper, ES-DE or RetroArch, beside your games, are used before anything downloaded (see
-  *Covers: scrape your games with Skraper*).
-- **Four themes of its own**: Virtual Boy (the console's black and its LEDs' red), Booklet (an instruction booklet's
-  paper, light), Mirror Scan (the scanning mirrors' red glow, the boxes' spines under a lamp) and Tripod (the stand's
-  matte black and grey, on stone), and the shared Arcade, Bubblegum, Midnight and Terminal.
-- **A shelf of Virtual Boy boxes** in 3D, each game's cover printed on the front; when a game starts its cartridge comes
-  up out of the box. Box backs, spines, tops and cartridge scans already scraped beside your games go on them.
-- **Settings from your phone**: every setting is also on a page in your phone's or computer's browser, on the same
-  network (Settings > System > Settings from your phone).
-- In English, French, Brazilian Portuguese, Spanish and Japanese.
+- **Settings > PS VR2**: Use PS VR2, the screen's size and distance, fixed in the room or following your head, the 3D
+  shelf and its background.
+- **Settings > Display**: the 3D view on the TV (2D, red/cyan, red/blue, 3D TV, cross-eyed) and the LEDs' colour.
+- **Settings > Controls**: the right D-pad (the right stick, or the face buttons) and where A and B go.
+- **Settings > Library**: the game logos, box backs and spines, the cartridge animation.
+- **Per game**: press the left and right triggers at the top of Settings to change a setting for one game only.
+- **Settings > System > Reset to Factory Settings**: every setting back to how it was when RedStation was installed,
+  and every game's own settings removed (your games, saves and save states stay). It asks first. After an update
+  your settings are kept; this is the way back if something goes wrong.
+
+## Known limitations
+
+- The headset needs a firmware from 5.50 to 13.60 (tested on 13.40). On other firmware, the game plays on the TV.
+- No cheats, rewind or run-ahead yet.
+- Save states belong to the Beetle VB version that made them: states from another RedStation version may not load.
+  Saves (battery saves) always carry over.
+- Virtual Boy games have no serials: a game's region comes from its file name (No-Intro's `(USA)`, `(Japan)`).
 
 ## Building from source
 
@@ -198,7 +231,7 @@ view of the last frame as a picture (`build/beetle-vb-test/view-*.ppm`).
 ## Credits
 
 - **RedStation-PS5**: JJBurtenshaw.
-- **[Beetle VB](https://github.com/libretro/beetle-vb-libretro)**, the Virtual Boy emulator: Mednafen Team
+- **[Beetle VB](https://github.com/libretro/beetle-vb-libretro)**, the Virtual Boy emulator: the Mednafen Team
   ([Mednafen](https://mednafen.github.io)), as a libretro core by the libretro team.
 - **[SwanStationPS5](https://github.com/darkxex/SwanStationPS5)**, the interface: AngelXex.
 - **PS VR2**: the headset library, hmd2, from [Photo Splat VR](https://github.com/Papyszoo/photo-splat-vr) by Papyszoo.
@@ -208,3 +241,14 @@ view of the last frame as a picture (`build/beetle-vb-test/view-*.ppm`).
   (mpereiraesaa), which RedStation's own eye drawing uses too.
 - Covers, title screens and gameplay pictures from [libretro-thumbnails](https://github.com/libretro-thumbnails);
   bezels from [The Bezel Project](https://github.com/thebezelproject).
+- Everything else, with its licence: [`systems/vb/THIRD-PARTY.txt`](systems/vb/THIRD-PARTY.txt).
+
+**Made with AI.** RedStation's changes to SwanStationPS5 were written with Anthropic's Claude, directed and tested on a
+PS5 and a PS VR2 by JJBurtenshaw. The logo and the home screen background were made with AI image generation.
+
+## Legal
+
+RedStation is free software under the GNU General Public License v3 or later ([`LICENSE`](LICENSE)), as is
+SwanStationPS5; Beetle VB is under the GNU GPL v2 or later. No game is included: use dumps of your own. It is not
+affiliated with Nintendo or Sony. Virtual Boy is a trademark of Nintendo; PlayStation, PS5 and PS VR2 are trademarks of
+Sony Interactive Entertainment.
