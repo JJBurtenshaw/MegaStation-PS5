@@ -1,3 +1,7 @@
+## 1.3.1
+
+- Adding an NFS share starts from a plain example address, the one the help text shows.
+
 ## 1.3.0
 
 - Up to four players: Sega's Team Player, EA's 4 Way Play and the J-Cart. Settings > Controls > Multitap picks one by
